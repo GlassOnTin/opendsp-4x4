@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectProfile, profileById, MINI_PRO, TAMP_4250, PROFILES } from "../src/device/profiles.ts";
 import { storeSequence } from "../src/device/store.ts";
-import { setNameFrame } from "../src/protocol/control.ts";
+import { setNameFrame, getCurrentPresetFrame } from "../src/protocol/control.ts";
 import { frameWrap, parseReply } from "../src/protocol/frame.ts";
 import { storeRoundTrip, type Sender } from "../src/diag/probe.ts";
 import type { DspTransport } from "../src/transport/transport.ts";
@@ -95,4 +95,10 @@ test("store round-trip: a unit that needs a name first passes only with 'named'"
   const unit = fakeUnit((prev) => prev.at(-1) === 0x26);
   assert.equal((await storeRoundTrip(new Dsp(unit), 2, "plain", "T")).verdict, "not-stored");
   assert.equal((await storeRoundTrip(new Dsp(unit), 2, "named", "T")).verdict, "stored");
+});
+
+test("current-preset tracking: 4.250 only; GOLDEN 0x14 query", () => {
+  assert.equal(TAMP_4250.tracksCurrentPreset, true);
+  assert.equal(MINI_PRO.tracksCurrentPreset, false);
+  assert.equal(hex(getCurrentPresetFrame(), 9), "10 02 00 01 01 14 10 03 15"); // matches the hardware report
 });

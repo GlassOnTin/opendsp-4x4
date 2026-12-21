@@ -32,6 +32,9 @@ export interface DeviceProfile {
   storeVariant: StoreVariant;
   /** True once this profile's preset store has been verified on hardware. */
   storeVerified: boolean;
+  /** 0x14 reports the currently loaded preset slot: read on connect and polled,
+   *  so front-panel preset changes show up (and re-read the state) in the app. */
+  tracksCurrentPreset: boolean;
   /** Matches the 0x13 version string (and/or the HID product name). */
   matches(version: string, productName: string): boolean;
 }
@@ -46,6 +49,7 @@ export const MINI_PRO: DeviceProfile = {
   presets: pads([0, 1, 2, 3, 4, 5, 6], (s) => String(s + 1)),
   storeVariant: "plain",
   storeVerified: true,
+  tracksCurrentPreset: false, // likely the same firmware behaviour; unverified on a Mini Pro
   matches: (v) => /MINIPRO/i.test(v),
 };
 
@@ -62,6 +66,7 @@ export const TAMP_4250: DeviceProfile = {
   presets: pads([1, 2, 3], (s) => String(s)),
   storeVariant: "plain",
   storeVerified: false,
+  tracksCurrentPreset: true, // 0x14 = 02 with P2 selected on the front panel (2 reports)
   matches: () => false, // indistinguishable by version string — manual selection only
 };
 

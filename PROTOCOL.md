@@ -149,3 +149,9 @@ startup ends with `0x12`, which this app doesn't otherwise send, hence the `fina
 - *Store test*: writes a marker Out 1 gain, stores with a variant, restores the gain, recalls
   the slot and reads back. Marker present ⇒ the store stuck. Overwrites the chosen slot with
   the current settings (re-stored without the marker afterwards when it works).
+
+**Current preset (`0x14`)** — on the t.amp 4.250 the one-byte `0x14` reply equals the preset
+slot loaded from the front panel (`02` with P2 selected, in two separate reports). The app
+reads it on connect and polls it once a second; when it changes, the full state is re-read.
+The Mini Pro answers `0x14` too and runs the same firmware, so this probably holds there as
+well, but it's unverified, so the Mini Pro profile doesn't poll it yet.

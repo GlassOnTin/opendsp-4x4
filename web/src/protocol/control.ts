@@ -75,6 +75,11 @@ export function readChannelFrame(index: number): Uint8Array {
   return buildRequest(Command.READ_CHANNEL, Uint8Array.of(index & 0xff));
 }
 
+/** Query 0x14: one byte; on the t.amp 4.250 this is the currently loaded preset slot. */
+export function getCurrentPresetFrame(): Uint8Array {
+  return buildRequest(Command.GET_FLAG);
+}
+
 /** Finalize the startup handshake (device acks). */
 export function finalizeFrame(): Uint8Array {
   return buildRequest(Command.INIT_DONE);

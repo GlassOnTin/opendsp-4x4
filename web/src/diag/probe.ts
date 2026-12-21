@@ -34,10 +34,13 @@ function frameHex(f: Uint8Array): string {
   return hex(f.slice(0, 2 + n + 3));
 }
 
-export async function probeStep(dsp: Sender, frame: Uint8Array, timeoutMs = 800): Promise<ProbeStep> {
+/** Send one frame and record the reply. With `expect`, a reply carrying another
+ *  code (a late reply to an earlier request) is discarded and the frame re-sent once. */
+export async function probeStep(dsp: Sender, frame: Uint8Array, timeoutMs = 800, expect?: number): Promise<ProbeStep> {
   const base = { request: frameHex(frame), command: commandName(frame[5] ?? 0) };
   try {
-    const r = await dsp.send(frame, timeoutMs);
+    let r = await dsp.send(frame, timeoutMs);
+    if (expect !== undefined && r.code !== expect) r = await dsp.send(frame, timeoutMs);
     return { ...base, ok: true, replyCode: `0x${r.code.toString(16).padStart(2, "0")}`, data: hex(r.data), ascii: printable(r.data), checksumOk: r.checksumOk };
   } catch (e) {
     return { ...base, ok: false, error: (e as Error).message };
@@ -62,12 +65,12 @@ export async function collectReport(dsp: Sender, meta: Record<string, unknown>):
 
   const presetNames: Record<number, string | null> = {};
   for (let i = 0; i < 30; i++) {
-    const s = await probeStep(dsp, readPresetNameFrame(i), 600);
+    const s = await probeStep(dsp, readPresetNameFrame(i), 600, Command.READ_PRESET_NAME);
     presetNames[i] = s.ok ? (s.ascii ?? "").slice(1).trimEnd() : null; // data = [slot, name…]
   }
 
   const pages: ProbeStep[] = [];
-  for (let i = 0; i < 9; i++) pages.push(await probeStep(dsp, readChannelFrame(i)));
+  for (let i = 0; i < 9; i++) pages.push(await probeStep(dsp, readChannelFrame(i), 800, Command.REPLY_CHANNEL));
   const levels = await probeStep(dsp, buildRequest(Command.READBACK_LEVELS));
 
   let parsed: unknown = null;

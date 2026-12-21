@@ -5,7 +5,8 @@ import { WebHidTransport } from "../transport/webhid.ts";
 import { NativeTransport } from "../transport/native.ts";
 import { Dsp } from "../dsp.ts";
 import { defaultCalibration, type Calibration } from "../eq/calibration.ts";
-import { getLevelsFrame, gainRawToDb } from "../protocol/control.ts";
+import { getLevelsFrame, gainRawToDb, getCurrentPresetFrame } from "../protocol/control.ts";
+import { Command } from "../protocol/commands.ts";
 import { thresholdRawToDb, samplesToMs, rawToQ, peqIndexToHz } from "../protocol/blocks.ts";
 import { levelsFromReply, reconstructPresetImage, parsePresetImage } from "../protocol/readback.ts";
 import { makeChannels, OUT_BASE, DEFAULT_BAND_FREQS, type Channel } from "./model.ts";
@@ -26,7 +27,10 @@ export class DeviceStore {
   version = $state("");
   error = $state("");
   presetName = $state("");
-  activePreset = $state(-1); // last-recalled preset slot (highlights its pad); -1 = unknown on connect
+  activePreset = $state(-1); // loaded preset slot (highlights its pad); -1 = unknown
+  /** Feedback for the last store/recall (shown under the preset pads); "" = none. */
+  presetStatus = $state("");
+  presetStatusOk = $state(true);
   hasDefaults = $state(typeof localStorage !== "undefined" && localStorage.getItem(DEFAULTS_KEY) !== null);
   channels = $state<Channel[]>(makeChannels());
   routing = $state<number[]>([0x01, 0x02, 0x04, 0x08]); // Out1..4 input masks (default diagonal)
@@ -80,6 +84,7 @@ export class DeviceStore {
     this.connected = true;
     this.error = "";
     try { await this.hydrate(); } catch { /* readback is best-effort; UI keeps defaults */ }
+    await this.readCurrentPreset();
     this.startMeters();
   }
 
@@ -140,15 +145,36 @@ export class DeviceStore {
     return out;
   }
 
-  /** Poll the device's 8 I/O levels (~10 Hz) into channel meters. */
+  /** Read the loaded preset slot (profiles where 0x14 reports it). Returns true if it changed. */
+  private async readCurrentPreset(): Promise<boolean> {
+    if (!this.dsp || !this.profile.tracksCurrentPreset) return false;
+    try {
+      const r = await this.dsp.send(getCurrentPresetFrame());
+      if (r.code !== Command.GET_FLAG || r.data.length < 1) return false; // stray/late reply: ignore
+      const slot = r.data[0]!;
+      if (slot === this.activePreset) return false;
+      this.activePreset = slot;
+      return true;
+    } catch { return false; }
+  }
+
+  /** Poll the device's 8 I/O levels (~10 Hz) into channel meters; once a second
+   *  also check the loaded preset, and re-read everything if it changed on the unit. */
   private startMeters(): void {
     this.stopMeters();
     let busy = false; // skip a tick if the previous poll hasn't replied — avoids piling up the transport
+    let tick = 0;
     this.meterTimer = setInterval(() => {
       if (!this.dsp || busy) return;
       busy = true;
+      if (this.profile.tracksCurrentPreset && ++tick % 10 === 0) {
+        void this.readCurrentPreset()
+          .then((changed) => (changed ? this.refresh() : undefined))
+          .finally(() => { busy = false; });
+        return;
+      }
       void this.dsp.send(getLevelsFrame()).then((r) => {
-        const lv = levelsFromReply(r);
+        const lv = levelsFromReply(r); // null for a stray non-0x40 reply
         if (lv) for (let i = 0; i < 8; i++) this.ch(i).meter = lv[i]!;
       }).catch(() => {}).finally(() => { busy = false; });
     }, 100);
@@ -232,11 +258,41 @@ export class DeviceStore {
   setRouting(outIndex: number, mask: number): void { this.routing[outIndex - 0x04] = mask; this.commit(`route${outIndex}`, () => this.dsp!.routing(outIndex, mask), 0); }
 
   // --- global ---
-  recallPreset(slot: number): void { if (this.dsp) { this.activePreset = slot; void this.dsp.recallPreset(slot); } }
-  storePreset(slot: number): void {
+  private say(msg: string, ok = true): void {
+    this.presetStatus = msg; this.presetStatusOk = ok;
+    const shown = msg;
+    setTimeout(() => { if (this.presetStatus === shown) this.presetStatus = ""; }, 5000);
+  }
+  private padLabel(slot: number): string {
+    return this.profile.presets.find((p) => p.slot === slot)?.label ?? String(slot);
+  }
+
+  /** Recall a slot, then re-read the device so the UI shows the recalled settings. */
+  async recallPreset(slot: number): Promise<void> {
+    const dsp = this.dsp; if (!dsp) return;
+    this.activePreset = slot;
+    try {
+      await dsp.recallPreset(slot);
+      await new Promise((r) => setTimeout(r, 300)); // let the unit load the slot
+      await this.refresh();
+      this.say(`Recalled preset ${this.padLabel(slot)}`);
+    } catch (e) { this.say(`Recall failed: ${(e as Error).message}`, false); }
+  }
+
+  /** Store the current settings to a slot. Reports the device's reply; that the
+   *  unit acknowledged doesn't prove the slot was written on unverified profiles. */
+  async storePreset(slot: number): Promise<void> {
     const dsp = this.dsp; if (!dsp) return;
     const frames = storeSequence(this.profile.storeVariant, slot, this.presetName || `Preset ${slot}`);
-    void (async () => { for (const f of frames) await dsp.send(f); })().catch(() => {});
+    const label = this.padLabel(slot);
+    this.say(`Storing to preset ${label}…`);
+    try {
+      for (const f of frames) await dsp.send(f, 2000);
+      this.activePreset = slot;
+      this.say(this.profile.storeVerified
+        ? `Stored to preset ${label} ✓`
+        : `Store sent to preset ${label} — the unit replied, but store isn't verified on this model yet (System ▸ Diagnostics ▸ store test)`);
+    } catch (e) { this.say(`Store to preset ${label} failed: ${(e as Error).message}`, false); }
   }
 
   /** Force a device profile (persisted in this browser), or null to auto-detect. */

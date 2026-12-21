@@ -9,8 +9,8 @@
   let storeMode = $state(false);
 
   function fire(slot: number): void {
-    if (storeMode) { device.storePreset(slot); storeMode = false; }
-    else device.recallPreset(slot);
+    if (storeMode) { void device.storePreset(slot); storeMode = false; }
+    else void device.recallPreset(slot);
   }
 </script>
 
@@ -39,6 +39,9 @@
       <button class="store" class:on={storeMode} disabled={!device.connected} onclick={() => (storeMode = !storeMode)}>
         {storeMode ? "Tap a pad to STORE… (tap here to cancel)" : "Store…"}
       </button>
+      {#if device.presetStatus}
+        <span class="status" class:bad={!device.presetStatusOk} role="status">{device.presetStatus}</span>
+      {/if}
       {#if storeMode && !device.profile.storeVerified}
         <span class="warn">Store isn't verified on this unit yet — check with System ▸ Diagnostics.</span>
       {/if}
@@ -60,6 +63,8 @@
   .pad.arm { border-color: var(--bad); }
   .pad:disabled { opacity: .4; }
   .store { align-self: center; font-size: .82rem; }
+  .status { align-self: center; font-size: .8rem; color: var(--good); text-align: center; }
+  .status.bad { color: var(--bad); }
   .warn { align-self: center; font-size: .75rem; color: var(--text-dim); }
   .store.on { background: var(--bad); color: #fff; border-color: var(--bad); }
 </style>
