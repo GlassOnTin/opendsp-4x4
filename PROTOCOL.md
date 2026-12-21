@@ -161,9 +161,8 @@ loaded/written the preset, which can exceed the 400 ms re-send interval used for
 commands; re-sending a recall mid-load produced reply timeouts on the 4.250. Both are now
 sent once with a 3 s wait.
 
-**Front-panel lock (t.amp 4.250, open question)** — while the app was connected, the unit's
-front-panel preset buttons stopped responding, and stayed locked after unplugging USB until
-a power cycle. The Windows editor ends its startup handshake with `0x12`, which this app
-never sent; the 4.250 profile now sends it after connecting, to test whether that releases
-the panel. *Disconnect* closes the USB session to test the other explanation (the panel is
-locked for as long as a host session is open).
+**Front-panel lock (t.amp 4.250)** — while a USB host session is open the unit ignores its
+own preset buttons. Tested on hardware: locked when connected (also with the editor's closing
+`0x12` sent), still locked after the app closes the HID device (*Disconnect*), free again after
+unplugging USB, no power cycle needed; free when plugged in with no app connected. No
+software release command is known; the app tells the user to disconnect and unplug.

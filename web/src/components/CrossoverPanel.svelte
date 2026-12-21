@@ -1,6 +1,8 @@
 <script lang="ts">
   import { device } from "../state/device.svelte.ts";
   import Param from "./Param.svelte";
+  import Reset from "./Reset.svelte";
+  import { DEFAULT_HPF, DEFAULT_LPF } from "../state/model.ts";
   let { index }: { index: number } = $props();
   const eq = $derived(device.ch(index).eq!);
   const SLOPES = [
@@ -17,18 +19,19 @@
 <div class="xo">
   <div class="band">
     <strong class="hd">Low-Cut · HPF</strong>
-    <Param label="Freq" bind:value={eq.hpf.freqHz} min={20} max={20000} log unit={eq.hpf.freqHz < 1000 ? "Hz" : "kHz"} format={fHz} onchange={() => device.commitHpf(index)} />
-    <select class="sel" value={eq.hpf.slope} onchange={(e) => slopeSel(e, "hpf")}>
+    <Param label="Freq" bind:value={eq.hpf.freqHz} min={20} max={20000} log unit={eq.hpf.freqHz < 1000 ? "Hz" : "kHz"} format={fHz} reset={DEFAULT_HPF.freqHz} onchange={() => device.commitHpf(index)} />
+    <span class="slope"><select class="sel" value={eq.hpf.slope} onchange={(e) => slopeSel(e, "hpf")}>
       {#each SLOPES as s (s.v)}<option value={s.v}>{s.l}</option>{/each}
-    </select>
+    </select><Reset show={eq.hpf.slope !== DEFAULT_HPF.slope} onreset={() => { eq.hpf.slope = DEFAULT_HPF.slope; device.commitHpf(index); }} title="Reset HPF slope to Bypass" /></span>
   </div>
   <div class="band">
     <strong class="hd">High-Cut · LPF</strong>
-    <Param label="Freq" bind:value={eq.lpf.freqHz} min={20} max={20000} log unit={eq.lpf.freqHz < 1000 ? "Hz" : "kHz"} format={fHz} onchange={() => device.commitLpf(index)} />
-    <select class="sel" value={eq.lpf.slope} onchange={(e) => slopeSel(e, "lpf")}>
+    <Param label="Freq" bind:value={eq.lpf.freqHz} min={20} max={20000} log unit={eq.lpf.freqHz < 1000 ? "Hz" : "kHz"} format={fHz} reset={DEFAULT_LPF.freqHz} onchange={() => device.commitLpf(index)} />
+    <span class="slope"><select class="sel" value={eq.lpf.slope} onchange={(e) => slopeSel(e, "lpf")}>
       {#each SLOPES as s (s.v)}<option value={s.v}>{s.l}</option>{/each}
-    </select>
+    </select><Reset show={eq.lpf.slope !== DEFAULT_LPF.slope} onreset={() => { eq.lpf.slope = DEFAULT_LPF.slope; device.commitLpf(index); }} title="Reset LPF slope to Bypass" /></span>
   </div>
+  <button class="rstall" onclick={() => device.resetCrossover(index)} title="Reset both filters to default (bypassed)">↺ all</button>
 </div>
 
 <style>

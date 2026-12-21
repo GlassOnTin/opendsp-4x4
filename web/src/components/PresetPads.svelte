@@ -43,6 +43,9 @@
       {#if device.presetStatus}
         <span class="status" class:bad={!device.presetStatusOk} role="status">{device.presetStatus}</span>
       {/if}
+      {#if device.connected && device.profile.panelLockedWhileConnected}
+        <span class="warn">The unit's own preset buttons are locked while USB is connected — Disconnect and unplug to use them.</span>
+      {/if}
       {#if storeMode && !device.profile.storeVerified}
         <span class="warn">Store isn't verified on this unit yet — check with System ▸ Diagnostics.</span>
       {/if}

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { detectProfile, profileById, MINI_PRO, TAMP_4250, PROFILES } from "../src/device/profiles.ts";
 import { storeSequence } from "../src/device/store.ts";
 import { setNameFrame, getCurrentPresetFrame } from "../src/protocol/control.ts";
+import { defaultChannel, DEFAULT_COMP, DEFAULT_GATE } from "../src/state/model.ts";
 import { frameWrap, parseReply } from "../src/protocol/frame.ts";
 import { storeRoundTrip, type Sender } from "../src/diag/probe.ts";
 import type { DspTransport } from "../src/transport/transport.ts";
@@ -13,7 +14,7 @@ test("Mini Pro profile keeps the original behaviour: 7 pads = slots 0–6, plain
   assert.deepEqual(MINI_PRO.presets.map((p) => p.slot), [0, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual(MINI_PRO.presets.map((p) => p.label), ["1", "2", "3", "4", "5", "6", "7"]);
   assert.equal(MINI_PRO.storeVariant, "plain");
-  assert.equal(MINI_PRO.finalizeOnConnect, false); // original handshake unchanged
+  assert.equal(MINI_PRO.panelLockedWhileConnected, false);
 });
 
 test("t.amp 4.250 profile: 3 pads labelled 1–3 on device slots 1–3 (issue #2)", () => {
@@ -104,8 +105,19 @@ test("current-preset tracking: 4.250 only; GOLDEN 0x14 query", () => {
   assert.equal(hex(getCurrentPresetFrame(), 9), "10 02 00 01 01 14 10 03 15"); // matches the hardware report
 });
 
-test("t.amp 4.250: plain store verified on hardware; finalizes the handshake on connect", () => {
+test("t.amp 4.250: plain store verified on hardware; panel locks while connected", () => {
   assert.equal(TAMP_4250.storeVariant, "plain");
   assert.equal(TAMP_4250.storeVerified, true);
-  assert.equal(TAMP_4250.finalizeOnConnect, true);
+  assert.equal(TAMP_4250.panelLockedWhileConnected, true);
+});
+
+test("reset defaults are the original channel defaults (refactor kept values)", () => {
+  const out = defaultChannel(4), inp = defaultChannel(0);
+  assert.deepEqual(out.comp, { thresholdDb: 20, ratioIndex: 0, kneeDb: 0, attackMs: 50, releaseMs: 500 });
+  assert.deepEqual(inp.gate, { thresholdDb: -90, attackMs: 50, holdMs: 100, releaseMs: 500 });
+  assert.deepEqual(out.eq!.hpf, { freqHz: 20, slope: 0 });
+  assert.deepEqual(out.eq!.lpf, { freqHz: 20000, slope: 0 });
+  assert.equal(out.gainDb, 0); assert.equal(out.delayMs, 0);
+  out.comp!.attackMs = 1; inp.gate!.holdMs = 1; // channels get copies, not the shared constants
+  assert.equal(DEFAULT_COMP.attackMs, 50); assert.equal(DEFAULT_GATE.holdMs, 100);
 });

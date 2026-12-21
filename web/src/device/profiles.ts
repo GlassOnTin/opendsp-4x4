@@ -35,8 +35,9 @@ export interface DeviceProfile {
   /** 0x14 reports the currently loaded preset slot: read on connect and polled,
    *  so front-panel preset changes show up (and re-read the state) in the app. */
   tracksCurrentPreset: boolean;
-  /** Send 0x12 (handshake finalize) after connecting, as the Windows editor does. */
-  finalizeOnConnect: boolean;
+  /** The unit locks its own front-panel controls while a USB host session is open
+   *  (released by unplugging USB) — the UI says so. */
+  panelLockedWhileConnected: boolean;
   /** Matches the 0x13 version string (and/or the HID product name). */
   matches(version: string, productName: string): boolean;
 }
@@ -52,7 +53,7 @@ export const MINI_PRO: DeviceProfile = {
   storeVariant: "plain",
   storeVerified: true,
   tracksCurrentPreset: false, // likely the same firmware behaviour; unverified on a Mini Pro
-  finalizeOnConnect: false,   // original behaviour
+  panelLockedWhileConnected: false, // not reported for the Mini Pro
   matches: (v) => /MINIPRO/i.test(v),
 };
 
@@ -70,9 +71,9 @@ export const TAMP_4250: DeviceProfile = {
   storeVariant: "plain",
   storeVerified: true, // store round-trip on hardware: marker written to slot 1 came back on recall
   tracksCurrentPreset: true, // 0x14 = 02 with P2 selected on the front panel (2 reports)
-  // Hypothesis: without the editor's closing 0x12 the unit stays in a host session with
-  // its front-panel preset buttons locked (observed until power-cycle). Unverified.
-  finalizeOnConnect: true,
+  // Observed: preset buttons dead while connected, still dead after closing the HID
+  // session (and with 0x12 sent); unplugging USB frees them, no power-cycle needed.
+  panelLockedWhileConnected: true,
   matches: () => false, // indistinguishable by version string — manual selection only
 };
 

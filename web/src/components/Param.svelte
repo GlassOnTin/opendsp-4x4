@@ -1,5 +1,7 @@
 <script lang="ts">
   // Compact drag-to-adjust numeric control (vertical drag). Two-way via bind:value.
+  // With `reset`, a ↺ next to the label returns it to that default.
+  import Reset from "./Reset.svelte";
   let { label, value = $bindable(), min, max, step = 1, unit = "", log = false, format, reset, onchange }: {
     label: string; value: number; min: number; max: number;
     step?: number; unit?: string; log?: boolean; format?: (v: number) => string; reset?: number; onchange?: () => void;
@@ -38,12 +40,15 @@
   }
   function up() { dragging = false; }
 
+  const isDefault = $derived(reset === undefined || Math.abs(value - reset) < 1e-6);
+  function doReset() { if (reset === undefined) return; value = reset; onchange?.(); }
+
   const pct = $derived(log ? (Math.log(value / min) / Math.log(max / min)) * 100 : ((value - min) / (max - min)) * 100);
   const text = $derived(format ? format(value) : value.toFixed(step < 1 ? 1 : 0));
 </script>
 
 <div class="param" class:dragging>
-  <span class="lbl">{label}</span>
+  <span class="lbl">{label}{#if reset !== undefined}<Reset show={!isDefault} onreset={doReset} title="Reset {label} to {format ? format(reset) : reset}{unit}" />{/if}</span>
   <div class="dial" role="slider" tabindex="0" aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max}
        title={reset !== undefined ? "drag to adjust · double-click to type · empty ⏎ resets" : "drag to adjust · double-click to type"}
        onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} ondblclick={edit}>
