@@ -9,7 +9,7 @@ import { getLevelsFrame, gainRawToDb } from "../protocol/control.ts";
 import { thresholdRawToDb, samplesToMs, rawToQ, peqIndexToHz } from "../protocol/blocks.ts";
 import { levelsFromReply, reconstructPresetImage, parsePresetImage } from "../protocol/readback.ts";
 import { makeChannels, OUT_BASE, DEFAULT_BAND_FREQS, type Channel } from "./model.ts";
-import type { ChannelEq } from "../eq/types.ts";
+import type { ChannelEq, PeqBand } from "../eq/types.ts";
 
 const DEFAULTS_KEY = "opendsp-defaults";
 
@@ -181,6 +181,12 @@ export class DeviceStore {
     const b = this.ch(i).eq!.bands[band]!;
     b.freqHz = DEFAULT_BAND_FREQS[band] ?? 1000; b.gainDb = 0; b.bwOct = 1; b.type = 0; b.bypass = false;
     this.commitPeqBand(i, band);
+  }
+  /** Replace all 7 PEQ bands on an output (e.g. REW import), mirroring to any linked output. */
+  applyEqBands(i: number, bands: PeqBand[]): void {
+    const eq = this.ch(i).eq; if (!eq) return;
+    eq.bands = bands.map((b) => ({ ...b }));
+    for (let b = 0; b < eq.bands.length; b++) this.commitPeqBand(i, b);
   }
   /** Copy a whole channel's EQ (7 bands + crossover) to another output and push it. */
   copyEqTo(src: number, dst: number): void {

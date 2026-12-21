@@ -12,6 +12,7 @@
   import CompressorPanel from "./CompressorPanel.svelte";
   import DelayPanel from "./DelayPanel.svelte";
   import EqTools from "./EqTools.svelte";
+  import RewImport from "./RewImport.svelte";
 
   let { index }: { index: number } = $props();
   const ch = $derived(device.ch(index));
@@ -38,6 +39,7 @@
       <details><summary>Compressor</summary><CompressorPanel index={index} /></details>
       <details><summary>Delay</summary><DelayPanel index={index} /></details>
       <details><summary>Copy / Link EQ</summary><EqTools index={index} /></details>
+      <details><summary>Import REW filters</summary><RewImport index={index} /></details>
     {:else}
       <details><summary>Gate</summary><GatePanel index={index} /></details>
     {/if}
