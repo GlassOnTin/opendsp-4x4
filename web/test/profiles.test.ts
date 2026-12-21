@@ -121,3 +121,26 @@ test("reset defaults are the original channel defaults (refactor kept values)", 
   out.comp!.attackMs = 1; inp.gate!.holdMs = 1; // channels get copies, not the shared constants
   assert.equal(DEFAULT_COMP.attackMs, 50); assert.equal(DEFAULT_GATE.holdMs, 100);
 });
+
+test("t.amp 4.250 factory defaults write back the exact raw values read from the unit", async () => {
+  const { defaultsFor } = await import("../src/device/defaults.ts");
+  const { defaultCalibration: cal } = await import("../src/eq/calibration.ts");
+  const { hzToPeqIndex, thresholdDbToRaw } = await import("../src/protocol/blocks.ts");
+  const { APP_DEFAULTS } = await import("../src/state/model.ts");
+  const d = defaultsFor(TAMP_4250, cal);
+  assert.deepEqual(d.bands.map((b) => hzToPeqIndex(b.freqHz)), [31, 71, 118, 161, 200, 240, 270]);
+  for (const b of d.bands) {
+    assert.equal(cal.qToRaw(cal.bwOctToQ(b.bwOct, b.freqHz)), 25);
+    assert.equal(cal.peqGainDbToRaw(b.gainDb, b.type), 120);
+    assert.equal(b.type, 0);
+  }
+  assert.equal(cal.xoverHzToRaw(d.lpf.freqHz), 300);
+  assert.deepEqual([d.gate.attackMs, d.gate.releaseMs, d.gate.holdMs, thresholdDbToRaw(d.gate.thresholdDb)], [49, 499, 99, 0]);
+  assert.deepEqual([d.comp.kneeDb, d.comp.attackMs, d.comp.releaseMs], [0, 49, 499]);
+  // unknown on the factory preset → app defaults
+  assert.deepEqual(d.hpf, APP_DEFAULTS.hpf);
+  assert.equal(d.comp.ratioIndex, APP_DEFAULTS.comp.ratioIndex);
+  assert.equal(d.comp.thresholdDb, APP_DEFAULTS.comp.thresholdDb);
+  // Mini Pro keeps the app defaults
+  assert.equal(defaultsFor(MINI_PRO, cal), APP_DEFAULTS);
+});

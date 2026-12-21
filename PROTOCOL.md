@@ -166,3 +166,10 @@ own preset buttons. Tested on hardware: locked when connected (also with the edi
 `0x12` sent), still locked after the app closes the HID device (*Disconnect*), free again after
 unplugging USB, no power cycle needed; free when plugged in with no app connected. No
 software release command is known; the app tells the user to disconnect and unplug.
+
+**Factory defaults (t.amp 4.250)** — read back from the unit's untouched factory preset, used
+by the app's ↺ resets on that profile (`factory` in `profiles.ts`): PEQ bands at freq index
+31/71/118/161/200/240/270 (40.3 Hz … 10.1 kHz), gain raw 120 (0 dB), q8 = 25, Peak; LPF raw
+300 bypassed; gate attack/release/hold 49/499/99, threshold raw 0 (−90 dB); compressor knee 0,
+attack/release 49/499. HPF frequency/slope and compressor ratio/threshold were already changed
+by the owner when first read, so they still reset to the app defaults.

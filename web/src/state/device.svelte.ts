@@ -9,10 +9,8 @@ import { getLevelsFrame, gainRawToDb, getCurrentPresetFrame } from "../protocol/
 import { Command } from "../protocol/commands.ts";
 import { thresholdRawToDb, samplesToMs, rawToQ, peqIndexToHz } from "../protocol/blocks.ts";
 import { levelsFromReply, reconstructPresetImage, parsePresetImage } from "../protocol/readback.ts";
-import {
-  makeChannels, OUT_BASE, DEFAULT_BAND_FREQS, DEFAULT_GAIN_DB, DEFAULT_DELAY_MS,
-  DEFAULT_COMP, DEFAULT_GATE, DEFAULT_HPF, DEFAULT_LPF, type Channel,
-} from "./model.ts";
+import { makeChannels, OUT_BASE, type Channel } from "./model.ts";
+import { defaultsFor } from "../device/defaults.ts";
 import type { ChannelEq, PeqBand } from "../eq/types.ts";
 import { detectProfile, profileById, MINI_PRO, type DeviceProfile } from "../device/profiles.ts";
 import { storeSequence } from "../device/store.ts";
@@ -47,6 +45,9 @@ export class DeviceStore {
   profileOverride = $state<string | null>(readOverride());
   /** Profile auto-detection picked from the version string (shown next to the override). */
   detectedProfile = $state<DeviceProfile>(MINI_PRO);
+
+  /** What ↺ resets to: the active profile's factory values, else the app defaults. */
+  defaults = $derived(defaultsFor(this.profile, defaultCalibration));
 
   private dsp: Dsp | null = null;
   private transport: WebHidTransport | NativeTransport | null = null;
@@ -236,13 +237,13 @@ export class DeviceStore {
   private sendLpf(i: number): void { const x = this.ch(i).eq!.lpf; this.commit(`lpf${i}`, () => this.dsp!.crossoverLpf(i, this.cal.xoverHzToRaw(x.freqHz), x.slope)); }
 
   // --- reset to defaults (values from model.ts) ---
-  resetGain(i: number): void { this.setGainDb(i, DEFAULT_GAIN_DB); }
-  resetDelay(i: number): void { this.setDelayMs(i, DEFAULT_DELAY_MS); }
-  resetComp(i: number): void { const ch = this.ch(i); if (!ch.comp) return; ch.comp = { ...DEFAULT_COMP }; this.commitComp(i); }
-  resetGate(i: number): void { const ch = this.ch(i); if (!ch.gate) return; ch.gate = { ...DEFAULT_GATE }; this.commitGate(i); }
+  resetGain(i: number): void { this.setGainDb(i, this.defaults.gainDb); }
+  resetDelay(i: number): void { this.setDelayMs(i, this.defaults.delayMs); }
+  resetComp(i: number): void { const ch = this.ch(i); if (!ch.comp) return; ch.comp = { ...this.defaults.comp }; this.commitComp(i); }
+  resetGate(i: number): void { const ch = this.ch(i); if (!ch.gate) return; ch.gate = { ...this.defaults.gate }; this.commitGate(i); }
   resetCrossover(i: number): void {
     const eq = this.ch(i).eq; if (!eq) return;
-    eq.hpf = { ...DEFAULT_HPF }; eq.lpf = { ...DEFAULT_LPF };
+    eq.hpf = { ...this.defaults.hpf }; eq.lpf = { ...this.defaults.lpf };
     this.commitHpf(i); this.commitLpf(i);
   }
   resetBands(i: number): void {
@@ -259,10 +260,11 @@ export class DeviceStore {
     if (ch.isOutput) { this.resetDelay(i); this.resetComp(i); this.resetCrossover(i); this.resetBands(i); }
   }
 
-  /** Reset one PEQ band to its default (centre freq, 0 dB, 1 oct, peak). */
+  /** Reset one PEQ band to its default (freq, gain, bandwidth, type), enabled. */
   resetBand(i: number, band: number): void {
     const b = this.ch(i).eq!.bands[band]!;
-    b.freqHz = DEFAULT_BAND_FREQS[band] ?? 1000; b.gainDb = 0; b.bwOct = 1; b.type = 0; b.bypass = false;
+    const d = this.defaults.bands[band]; if (!d) return;
+    b.freqHz = d.freqHz; b.gainDb = d.gainDb; b.bwOct = d.bwOct; b.type = d.type; b.bypass = false;
     this.commitPeqBand(i, band);
   }
   /** Replace all 7 PEQ bands on an output (e.g. REW import), mirroring to any linked output. */

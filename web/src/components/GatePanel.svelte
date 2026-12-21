@@ -1,10 +1,11 @@
 <script lang="ts">
   import { device } from "../state/device.svelte.ts";
   import Param from "./Param.svelte";
-  import { DEFAULT_GATE as D } from "../state/model.ts";
+
   let { index }: { index: number } = $props();
   const g = $derived(device.ch(index).gate!);
   const commit = () => device.commitGate(index);
+  const D = $derived(device.defaults.gate);
 </script>
 
 <div class="panel">

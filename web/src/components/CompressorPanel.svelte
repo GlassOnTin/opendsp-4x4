@@ -3,10 +3,11 @@
   import Param from "./Param.svelte";
   import { Ratio } from "../protocol/commands.ts";
   import Reset from "./Reset.svelte";
-  import { DEFAULT_COMP as D } from "../state/model.ts";
+
   let { index }: { index: number } = $props();
   const c = $derived(device.ch(index).comp!);
   const commit = () => device.commitComp(index);
+  const D = $derived(device.defaults.comp);
 </script>
 
 <div class="panel">

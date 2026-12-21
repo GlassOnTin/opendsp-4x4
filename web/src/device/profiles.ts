@@ -15,6 +15,8 @@ export type StoreVariant =
 
 export const STORE_VARIANTS: readonly StoreVariant[] = ["plain", "named", "finalized", "named+finalized"];
 
+import type { FactoryRaw } from "./defaults.ts";
+
 export interface PresetPad {
   /** Device preset slot index sent in 0x20/0x21. */
   slot: number;
@@ -38,6 +40,8 @@ export interface DeviceProfile {
   /** The unit locks its own front-panel controls while a USB host session is open
    *  (released by unplugging USB) — the UI says so. */
   panelLockedWhileConnected: boolean;
+  /** Factory defaults in raw device units; ↺ resets use these when present. */
+  factory?: FactoryRaw;
   /** Matches the 0x13 version string (and/or the HID product name). */
   matches(version: string, productName: string): boolean;
 }
@@ -74,6 +78,16 @@ export const TAMP_4250: DeviceProfile = {
   // Observed: preset buttons dead while connected, still dead after closing the HID
   // session (and with 0x12 sent); unplugging USB frees them, no power-cycle needed.
   panelLockedWhileConnected: true,
+  // From the unit's factory "Default Preset" readback (identical on all 4 outputs/inputs).
+  // Not knowable from it (owner had changed them): HPF freq/slope, compressor ratio and
+  // threshold — those keep the app defaults. Input/output gain read 280 raw (0 dB within
+  // the fader's 0.5 dB step), so gain stays 0 dB.
+  factory: {
+    bands: { freqIdx: [31, 71, 118, 161, 200, 240, 270], gainRaw: 120, qRaw: 25, type: 0 }, // 40 Hz … 10.1 kHz
+    lpf: { raw: 300, slope: 0 },                       // 20.16 kHz, bypassed
+    gate: { atkRaw: 49, relRaw: 499, holdRaw: 99, thrRaw: 0 }, // −90 dB
+    comp: { kneeRaw: 0, atkRaw: 49, relRaw: 499 },
+  },
   matches: () => false, // indistinguishable by version string — manual selection only
 };
 

@@ -2,7 +2,7 @@
   import { device } from "../state/device.svelte.ts";
   import Meter from "./Meter.svelte";
   import Reset from "./Reset.svelte";
-  import { DEFAULT_GAIN_DB } from "../state/model.ts";
+
   let { index }: { index: number } = $props();
   const ch = $derived(device.ch(index));
   function resetChannel(): void {
@@ -13,11 +13,11 @@
 <div class="header" style="--c:var(--ch-{index})">
   <span class="glabel">Gain</span>
   <div class="fader">
-    <input type="range" min="-60" max="12" step="0.5" value={ch.gainDb} title="double-click: 0 dB"
+    <input type="range" min="-60" max="12" step="0.5" value={ch.gainDb} title="double-click: {device.defaults.gainDb} dB"
            oninput={(e) => device.setGainDb(index, +(e.currentTarget as HTMLInputElement).value)}
            ondblclick={() => device.resetGain(index)} />
     <span class="db mono">{ch.gainDb >= 0 ? "+" : ""}{ch.gainDb.toFixed(1)} dB</span>
-    <Reset show={ch.gainDb !== DEFAULT_GAIN_DB} onreset={() => device.resetGain(index)} title="Reset gain to 0 dB" />
+    <Reset show={ch.gainDb !== device.defaults.gainDb} onreset={() => device.resetGain(index)} title="Reset gain to {device.defaults.gainDb} dB" />
   </div>
   <button class="tgl" class:on={ch.mute} onclick={() => device.setMute(index, !ch.mute)}>Mute</button>
   <button class="tgl" class:on={ch.polarity} onclick={() => device.setPolarity(index, !ch.polarity)}>Ø</button>

@@ -42,6 +42,25 @@ export const DEFAULT_LPF = { freqHz: 20000, slope: Slope.BYPASS } as const;
 export const DEFAULT_COMP: Readonly<Compressor> = { thresholdDb: 20, ratioIndex: 0, kneeDb: 0, attackMs: 50, releaseMs: 500 };
 export const DEFAULT_GATE: Readonly<Gate> = { thresholdDb: -90, attackMs: 50, holdMs: 100, releaseMs: 500 };
 
+/** Every per-channel default in engineering units (what ↺ resets to). */
+export interface ChannelDefaults {
+  gainDb: number;
+  delayMs: number;
+  bands: readonly { freqHz: number; gainDb: number; bwOct: number; type: number }[];
+  hpf: { freqHz: number; slope: number };
+  lpf: { freqHz: number; slope: number };
+  comp: Readonly<Compressor>;
+  gate: Readonly<Gate>;
+}
+
+/** The app's own defaults (used for new channels, and for resets on units without factory values). */
+export const APP_DEFAULTS: ChannelDefaults = {
+  gainDb: DEFAULT_GAIN_DB,
+  delayMs: DEFAULT_DELAY_MS,
+  bands: DEFAULT_BAND_FREQS.map((freqHz) => ({ freqHz, ...DEFAULT_BAND })),
+  hpf: DEFAULT_HPF, lpf: DEFAULT_LPF, comp: DEFAULT_COMP, gate: DEFAULT_GATE,
+};
+
 export function defaultEq(): ChannelEq {
   return {
     bands: DEFAULT_BAND_FREQS.map((f) => defaultBand(f)),
