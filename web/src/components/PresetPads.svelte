@@ -3,7 +3,8 @@
   // (the fast scene-change action). Store is a deliberate two-step (arm, then tap)
   // so a slot can't be overwritten by accident mid-show.
   import { device } from "../state/device.svelte.ts";
-  const COUNT = 7; // the device exposes 7 preset slots (matches the official app)
+  // Pads come from the device profile (Mini Pro: 7 slots 0–6; t.amp 4.250: slots 1–3).
+  const pads = $derived(device.profile.presets);
   let open = $state(true);
   let storeMode = $state(false);
 
@@ -24,20 +25,23 @@
   {#if open}
     <div class="body">
       <div class="pads">
-        {#each Array.from({ length: COUNT }) as _, i (i)}
+        {#each pads as pad, i (pad.slot)}
           <button
             class="pad"
-            class:active={device.activePreset === i}
+            class:active={device.activePreset === pad.slot}
             class:arm={storeMode}
             style="--h: {(i * 47) % 360}"
             disabled={!device.connected}
-            onclick={() => fire(i)}
-          >{i + 1}</button>
+            onclick={() => fire(pad.slot)}
+          >{pad.label}</button>
         {/each}
       </div>
       <button class="store" class:on={storeMode} disabled={!device.connected} onclick={() => (storeMode = !storeMode)}>
         {storeMode ? "Tap a pad to STORE… (tap here to cancel)" : "Store…"}
       </button>
+      {#if storeMode && !device.profile.storeVerified}
+        <span class="warn">Store isn't verified on this unit yet — check with System ▸ Diagnostics.</span>
+      {/if}
     </div>
   {/if}
 </section>
@@ -56,5 +60,6 @@
   .pad.arm { border-color: var(--bad); }
   .pad:disabled { opacity: .4; }
   .store { align-self: center; font-size: .82rem; }
+  .warn { align-self: center; font-size: .75rem; color: var(--text-dim); }
   .store.on { background: var(--bad); color: #fff; border-color: var(--bad); }
 </style>

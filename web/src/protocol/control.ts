@@ -99,3 +99,9 @@ export function peqBandRawFrame(chan: number, band: number, f16: number, q16: nu
   const le = (v: number) => [v & 0xff, (v >> 8) & 0xff];
   return buildRequest(Command.PEQ_BAND, Uint8Array.of(chan & 0xff, band & 0xff, ...le(f16), ...le(q16), ...le(g16), 0));
 }
+
+/** Set the current preset name: 14 ASCII bytes, space-padded (0x26). */
+export function setNameFrame(name: string): Uint8Array {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "?").slice(0, 14).padEnd(14, " ");
+  return buildRequest(Command.SET_NAME, new TextEncoder().encode(ascii));
+}

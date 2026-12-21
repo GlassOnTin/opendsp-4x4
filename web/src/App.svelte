@@ -6,6 +6,7 @@
   import TestTonePanel from "./components/TestTonePanel.svelte";
   import LockDialog from "./components/LockDialog.svelte";
   import McpPanel from "./components/McpPanel.svelte";
+  import DevicePanel from "./components/DevicePanel.svelte";
 
   // Reachable either via WebHID (desktop) or the Android native USB bridge.
   const supported = NativeTransport.supported() || (typeof navigator !== "undefined" && "hid" in navigator);
@@ -13,7 +14,7 @@
 </script>
 
 <header class="top">
-  <strong>openDSP-4x4</strong><span class="muted"> · t.racks DSP 4x4 Mini Pro</span>
+  <strong>openDSP-4x4</strong><span class="muted"> · {device.profile.name}</span>
   <span class="spacer"></span>
   <span class="dot" class:ok={device.connected}></span>
   <span class="status" class:ok={device.connected}>{device.connected ? device.version || device.productName : device.error || "Not connected"}</span>
@@ -31,6 +32,7 @@
 <div class="bottombar">
   {#if showSystem}<div class="system">
     <TestTonePanel /><div class="vline"></div><LockDialog /><div class="vline"></div>
+    <DevicePanel /><div class="vline"></div>
     <div class="defaults">
       <strong class="hd">Defaults <span class="muted">(this browser)</span></strong>
       <div class="drow">

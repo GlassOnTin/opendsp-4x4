@@ -10,8 +10,15 @@ import { thresholdRawToDb, samplesToMs, rawToQ, peqIndexToHz } from "../protocol
 import { levelsFromReply, reconstructPresetImage, parsePresetImage } from "../protocol/readback.ts";
 import { makeChannels, OUT_BASE, DEFAULT_BAND_FREQS, type Channel } from "./model.ts";
 import type { ChannelEq, PeqBand } from "../eq/types.ts";
+import { detectProfile, profileById, MINI_PRO, type DeviceProfile } from "../device/profiles.ts";
+import { storeSequence } from "../device/store.ts";
 
 const DEFAULTS_KEY = "opendsp-defaults";
+const PROFILE_KEY = "opendsp-profile"; // manual device-profile override (this browser)
+
+const readOverride = (): string | null => {
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(PROFILE_KEY) : null; } catch { return null; }
+};
 
 export class DeviceStore {
   connected = $state(false);
@@ -25,6 +32,12 @@ export class DeviceStore {
   routing = $state<number[]>([0x01, 0x02, 0x04, 0x08]); // Out1..4 input masks (default diagonal)
   selected = $state(-1); // selected channel index; -1 = nothing open (collapsed overview on load)
   eqLink = $state<Record<number, number>>({}); // output index -> linked partner (symmetric); EQ edits mirror
+  /** Active device profile (auto-detected from the version string unless overridden). */
+  profile = $state<DeviceProfile>(profileById(readOverride()) ?? MINI_PRO);
+  /** Profile id the user forced, or null for auto-detect. */
+  profileOverride = $state<string | null>(readOverride());
+  /** Profile auto-detection picked from the version string (shown next to the override). */
+  detectedProfile = $state<DeviceProfile>(MINI_PRO);
 
   private dsp: Dsp | null = null;
   private cal: Calibration = defaultCalibration;
@@ -62,6 +75,8 @@ export class DeviceStore {
     this.dsp = new Dsp(t);
     this.version = await this.dsp.getVersion(); // self-wakes (0x10 then 0x13)
     this.productName = t.productName;
+    this.detectedProfile = detectProfile(this.version, this.productName);
+    this.profile = profileById(this.profileOverride) ?? this.detectedProfile;
     this.connected = true;
     this.error = "";
     try { await this.hydrate(); } catch { /* readback is best-effort; UI keeps defaults */ }
@@ -218,7 +233,28 @@ export class DeviceStore {
 
   // --- global ---
   recallPreset(slot: number): void { if (this.dsp) { this.activePreset = slot; void this.dsp.recallPreset(slot); } }
-  storePreset(slot: number): void { if (this.dsp) void this.dsp.storePreset(slot); }
+  storePreset(slot: number): void {
+    const dsp = this.dsp; if (!dsp) return;
+    const frames = storeSequence(this.profile.storeVariant, slot, this.presetName || `Preset ${slot}`);
+    void (async () => { for (const f of frames) await dsp.send(f); })().catch(() => {});
+  }
+
+  /** Force a device profile (persisted in this browser), or null to auto-detect. */
+  setProfileOverride(id: string | null): void {
+    this.profileOverride = id;
+    try { if (id) localStorage.setItem(PROFILE_KEY, id); else localStorage.removeItem(PROFILE_KEY); } catch { /* ignore */ }
+    this.profile = profileById(id) ?? this.detectedProfile;
+    this.activePreset = -1;
+  }
+
+  /** Run raw device I/O with level polling paused (diagnostics/probing). */
+  async exclusive<T>(fn: (dsp: Dsp) => Promise<T>): Promise<T> {
+    if (!this.dsp) throw new Error("not connected");
+    this.stopMeters();
+    try { return await fn(this.dsp); } finally { if (this.connected) this.startMeters(); }
+  }
+  /** Re-read the device state into the UI (after a probe recalls/changes things). */
+  async refresh(): Promise<void> { try { await this.hydrate(); } catch { /* best-effort */ } }
   testTone(source: number, freqIndex = 0): void { if (this.dsp) void this.dsp.testTone(source, freqIndex); }
   setPassword(pw: string): void { if (this.dsp) void this.dsp.setPassword(pw); }
 
