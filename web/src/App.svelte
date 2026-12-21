@@ -5,6 +5,7 @@
   import PresetPads from "./components/PresetPads.svelte";
   import TestTonePanel from "./components/TestTonePanel.svelte";
   import LockDialog from "./components/LockDialog.svelte";
+  import McpPanel from "./components/McpPanel.svelte";
 
   // Reachable either via WebHID (desktop) or the Android native USB bridge.
   const supported = NativeTransport.supported() || (typeof navigator !== "undefined" && "hid" in navigator);
@@ -38,6 +39,7 @@
       </div>
       <span class="muted">{device.hasDefaults ? "snapshot saved — Restore re-sends it to the DSP" : "no snapshot yet — Save the current setup first"}</span>
     </div>
+    {#if !NativeTransport.supported()}<McpPanel />{/if}
   </div>{/if}
   <button class="systoggle" class:on={showSystem} onclick={() => (showSystem = !showSystem)}>System {showSystem ? "▾" : "▴"}</button>
   <footer class="agpl muted">
