@@ -18,6 +18,7 @@
   <button class="hdr" onclick={() => (open = !open)} aria-expanded={open}>
     <span>Presets</span>
     {#if device.presetName}<span class="cur">{device.presetName}</span>{/if}
+    {#if device.connected && device.unsaved}<span class="unsaved" title="Changes are live on the unit but not stored to a preset">● unsaved changes</span>{/if}
     <span class="spacer"></span>
     <span class="chev">{open ? "▴" : "▾"}</span>
   </button>
@@ -54,6 +55,7 @@
   .hdr { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .5rem 1rem; background: none; border: none; color: var(--text); font: inherit; }
   .cur { font-size: .8rem; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18ch; }
   .spacer { flex: 1; }
+  .unsaved { font-size: .75rem; color: #f5b14c; }
   .chev { color: var(--text-dim); }
   .body { padding: 0 1rem .7rem; display: flex; flex-direction: column; gap: .6rem; }
   .pads { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }

@@ -31,6 +31,8 @@ export class DeviceStore {
   /** Feedback for the last store/recall (shown under the preset pads); "" = none. */
   presetStatus = $state("");
   presetStatusOk = $state(true);
+  /** Edits sent since the last recall/store/read-back: live on the unit, not saved to a preset. */
+  unsaved = $state(false);
   hasDefaults = $state(typeof localStorage !== "undefined" && localStorage.getItem(DEFAULTS_KEY) !== null);
   channels = $state<Channel[]>(makeChannels());
   routing = $state<number[]>([0x01, 0x02, 0x04, 0x08]); // Out1..4 input masks (default diagonal)
@@ -98,6 +100,7 @@ export class DeviceStore {
     }
     const pr = parsePresetImage(reconstructPresetImage(pages));
     this.lastReadback = pr; // raw readback kept for calibration/debug (no extra device I/O)
+    this.unsaved = false; // the UI now mirrors the unit
     this.presetName = pr.presetName;
     pr.inputs.forEach((c, i) => {
       const ch = this.ch(i);
@@ -169,7 +172,13 @@ export class DeviceStore {
       busy = true;
       if (this.profile.tracksCurrentPreset && ++tick % 10 === 0) {
         void this.readCurrentPreset()
-          .then((changed) => (changed ? this.refresh() : undefined))
+          .then((changed) => {
+            if (!changed) return;
+            this.say(this.unsaved
+              ? `Preset ${this.padLabel(this.activePreset)} loaded on the unit — unsaved changes were replaced`
+              : `Preset ${this.padLabel(this.activePreset)} loaded on the unit`, !this.unsaved);
+            return this.refresh();
+          })
           .finally(() => { busy = false; });
         return;
       }
@@ -183,6 +192,7 @@ export class DeviceStore {
 
   /** Debounce by key; coalesces rapid changes (e.g. a fader/EQ drag) into one send. */
   private commit(key: string, fn: () => void, delay = 40): void {
+    this.unsaved = true;
     const prev = this.timers.get(key);
     if (prev) clearTimeout(prev);
     this.timers.set(key, setTimeout(() => {
@@ -289,6 +299,7 @@ export class DeviceStore {
     try {
       for (const f of frames) await dsp.send(f, 2000);
       this.activePreset = slot;
+      this.unsaved = false;
       this.say(this.profile.storeVerified
         ? `Stored to preset ${label} ✓`
         : `Store sent to preset ${label} — the unit replied, but store isn't verified on this model yet (System ▸ Diagnostics ▸ store test)`);
@@ -358,7 +369,7 @@ export class DeviceStore {
           }
         }
       }
-    } finally { this.startMeters(); }
+    } finally { this.unsaved = true; this.startMeters(); }
   }
 }
 

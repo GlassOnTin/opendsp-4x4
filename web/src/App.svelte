@@ -14,10 +14,17 @@
 </script>
 
 <header class="top">
-  <strong>openDSP-4x4</strong><span class="muted"> · {device.profile.name}</span>
+  <strong>openDSP-4x4</strong>{#if !device.connected}<span class="muted"> · {device.profile.name}</span>{/if}
   <span class="spacer"></span>
   <span class="dot" class:ok={device.connected}></span>
-  <span class="status" class:ok={device.connected}>{device.connected ? (device.version ? `fw ${device.version}` : device.productName) : device.error || "Not connected"}</span>
+  {#if device.connected}
+    <span class="status ok" title={`${device.profile.name} — firmware ${device.version || "?"}, USB name "${device.productName}"`}>
+      <span class="devname">{device.profile.name}</span>
+      <span class="detail">{device.profileOverride ? "chosen in System ▸ Device" : "detected"} · fw {device.version || "?"}</span>
+    </span>
+  {:else}
+    <span class="status">{device.error || "Not connected"}</span>
+  {/if}
   <button class="primary" onclick={() => device.connect()}>{device.connected ? "Reconnect…" : "Connect DSP…"}</button>
 </header>
 
@@ -56,8 +63,10 @@
   .spacer { flex: 1; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 8px var(--bad); }
   .dot.ok { background: var(--good); box-shadow: 0 0 8px var(--good); }
-  .status { font-size: .82rem; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .status.ok { color: var(--good); }
+  .status { font-size: .82rem; color: var(--text-dim); max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status.ok { display: flex; flex-direction: column; line-height: 1.2; color: var(--text); }
+  .devname { overflow: hidden; text-overflow: ellipsis; }
+  .detail { font-size: .7rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
   button.on { border-color: var(--accent); }
   .warn-box { margin: .6rem 1rem; background: #4a2b00; color: #ffd9a0; padding: .55rem .8rem; border-radius: var(--radius); }
   .bottombar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg-panel); border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom, 0px); }

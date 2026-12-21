@@ -10,7 +10,6 @@
   let output = $state("");
   let slot = $state(1);
   let variant = $state<StoreVariant | "all">("all");
-  let confirmed = $state(false);
   let copied = $state(false);
 
   const meta = () => ({
@@ -27,7 +26,12 @@
 
   const report = () => run("Collecting report", () => device.exclusive((dsp) => collectReport(dsp, meta())));
 
-  const storeTest = () => run("Running store test", () => device.exclusive(async (dsp) => {
+  function storeTest(): void {
+    const label = device.profile.presets.find((p) => p.slot === slot)?.label ?? slot;
+    if (!confirm(`Store test on preset ${label}: this overwrites preset ${label} with the settings that are live now. Continue?`)) return;
+    void runStoreTest();
+  }
+  const runStoreTest = () => run("Running store test (about 10 s per variant)", () => device.exclusive(async (dsp) => {
     const variants = variant === "all" ? STORE_VARIANTS : [variant];
     const results: RoundTripResult[] = [];
     for (const v of variants) {
@@ -77,8 +81,8 @@
       {#each STORE_VARIANTS as v (v)}<option value={v}>{v}</option>{/each}
     </select>
   </div>
-  <label class="row muted"><input type="checkbox" bind:checked={confirmed} /> overwrites that preset with the current settings</label>
-  <button disabled={!device.connected || busy || !confirmed} onclick={storeTest}>Run store test</button>
+  <button disabled={!device.connected || busy} onclick={storeTest}>Run store test…</button>
+  <span class="muted hint">Overwrites the chosen preset with the live settings — asks first.</span>
 
   {#if output}
     <textarea class="mono" readonly rows="8">{output}</textarea>
