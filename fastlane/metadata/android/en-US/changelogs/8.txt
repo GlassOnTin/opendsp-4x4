@@ -1,0 +1,1 @@
+Desktop web app: added an MCP setup panel inside the System drawer (one-click copy/download for mcpServers JSON, Claude Code command, clone + add command, and Linux udev rule). Hidden on Android.
