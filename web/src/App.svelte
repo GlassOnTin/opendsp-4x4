@@ -20,7 +20,7 @@
   {#if device.connected}
     <span class="status ok" title={`${device.profile.name} — firmware ${device.version || "?"}, USB name "${device.productName}"`}>
       <span class="devname">{device.profile.name}</span>
-      <span class="detail">{device.profileOverride ? "chosen in System ▸ Device" : "detected"} · fw {device.version || "?"}</span>
+      <span class="detail">{device.profileOverride ? "set manually" : "auto-detected"} · fw {device.version || "?"}</span>
     </span>
   {:else}
     <span class="status">{device.error || "Not connected"}</span>
