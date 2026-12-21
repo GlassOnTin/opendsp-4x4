@@ -55,6 +55,9 @@ The protocol is the single source of truth and is implemented per-platform:
 - [`android/`](android/) — WebView shell + Kotlin USB-host layer for the Android USB-OTG build.
 - [`ANDROID.md`](ANDROID.md) — how the Android app is built (WebView + USB-bridge walkthrough).
 - [`docs/CAPTURING.md`](docs/CAPTURING.md) — record a USB session to help add support for more devices.
+- No Windows? *System ▸ Diagnostics* in the app collects a read-only report and can test
+  preset store on your unit — attach the JSON to an issue. Supported units are listed under
+  [Device profiles](PROTOCOL.md#device-profiles-other-units-on-the-same-protocol).
 
 ## Support
 openDSP-4x4 is free and AGPL-licensed. If it saved your gig, you can

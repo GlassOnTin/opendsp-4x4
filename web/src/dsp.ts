@@ -70,7 +70,7 @@ export class Dsp {
   setPassword(pw: string): Promise<Reply> { return this.send(setPasswordFrame(pw)); }
 
   /** Send a pre-built request frame and parse the reply. */
-  async send(frame: Uint8Array): Promise<Reply> {
-    return parseReply(await this.transport.request(frame));
+  async send(frame: Uint8Array, timeoutMs?: number): Promise<Reply> {
+    return parseReply(await this.transport.request(frame, timeoutMs));
   }
 }

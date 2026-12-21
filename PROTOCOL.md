@@ -126,3 +126,26 @@ sends high-level parameters (freq/gain/Q/type); the device computes the biquads 
 **Remaining gaps:** PEQ Q encoding (`q8`) is golden-confirmed at the values used but its full
 range vs the editor's display isn't swept; mute has no readback (defaults un-muted on connect);
 a handful of low opcodes seen in the startup handshake are unmapped readback variants.
+
+## Device profiles (other units on the same protocol)
+
+Some units answer on the same VID/PID with the same framing and opcodes but differ in
+front-panel/preset layout. Those differences live in `web/src/device/profiles.ts`; the codec
+is shared. The profile is auto-detected from the `0x13` version string (manual override under
+*System ▸ Device*); unknown strings fall back to the Mini Pro.
+
+| profile | presets (pad → device slot) | store | status |
+|---|---|---|---|
+| t.racks DSP 4x4 Mini Pro (`4x4MINIPRO V010`) | 1–7 → 0–6 | `0x21 [slot]` | verified |
+| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | under test | connects over USB-HID; recall, test tone and output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)); version string and store sequence not yet recorded |
+
+**Store variants** under test (`web/src/device/store.ts`): `plain` = `0x21 [slot]`; `named` =
+`0x26 [name]` then `0x21`; `finalized` = `0x12` then `0x21`; `named+finalized`. The editor's
+startup ends with `0x12`, which this app doesn't otherwise send, hence the `finalized` variants.
+
+**Probing without the Windows editor** (*System ▸ Diagnostics*, `web/src/diag/probe.ts`):
+- *Collect report* (read-only): startup queries in editor order, all 30 preset names, the nine
+  raw `0x24` pages and a meter reply, as JSON.
+- *Store test*: writes a marker Out 1 gain, stores with a variant, restores the gain, recalls
+  the slot and reads back. Marker present ⇒ the store stuck. Overwrites the chosen slot with
+  the current settings (re-stored without the marker afterwards when it works).
