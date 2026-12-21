@@ -40,7 +40,9 @@
   }
   function up() { dragging = false; }
 
-  const isDefault = $derived(reset === undefined || Math.abs(value - reset) < 1e-6);
+  // Log (frequency) params: the unit stores 1/30-octave steps, so within half a step counts as default.
+  const isDefault = $derived(reset === undefined ||
+    (log && reset > 0 && value > 0 ? Math.abs(Math.log2(value / reset)) < 1 / 60 : Math.abs(value - reset) < 1e-6));
   function doReset() { if (reset === undefined) return; value = reset; onchange?.(); }
 
   const pct = $derived(log ? (Math.log(value / min) / Math.log(max / min)) * 100 : ((value - min) / (max - min)) * 100);
