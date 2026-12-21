@@ -30,7 +30,8 @@
       <Param label="Freq" bind:value={b.freqHz} min={20} max={20000} log unit={b.freqHz < 1000 ? "Hz" : "kHz"} format={fHz} reset={DEFAULT_BAND_FREQS[i] ?? 1000} onchange={() => commit(i)} />
       <Param label="Gain" bind:value={b.gainDb} min={-18} max={18} step={0.5} unit="dB" reset={0} onchange={() => commit(i)} />
       <Param label="BW" bind:value={b.bwOct} min={0.05} max={4} step={0.05} unit="oct" reset={1} onchange={() => commit(i)} />
-      <Reset onreset={() => device.resetBand(index, i)} title="Reset band {i + 1} (freq, gain, BW, type)" />
+      <Reset show={b.gainDb !== 0 || b.bwOct !== 1 || b.type !== 0 || Math.abs(b.freqHz - (DEFAULT_BAND_FREQS[i] ?? 1000)) > 1e-6}
+             onreset={() => device.resetBand(index, i)} title="Reset band {i + 1} (freq, gain, BW, type)" />
     </div>
   {/each}
   <button class="rstall" onclick={() => device.resetBands(index)} title="Reset all 7 bands to default (flat)">↺ all bands</button>
