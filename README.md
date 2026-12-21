@@ -1,4 +1,4 @@
-# openDSP-4x4 — portable control for the t.racks DSP 4x4 Mini Pro
+# openDSP-4x4 — portable control for the t.racks DSP 4x4 Mini Pro (and the t.amp DSP 4x4 Amp 4.250)
 
 <p align="center">
   <a href="https://github.com/GlassOnTin/opendsp-4x4/releases/latest"><img src="https://img.shields.io/github/v/release/GlassOnTin/opendsp-4x4?style=flat-square&label=release&color=blue" alt="Release" /></a>
@@ -8,8 +8,9 @@
   <a href="https://ko-fi.com/glassontin"><img src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?style=flat-square&logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
 </p>
 
-Open-source, cross-platform control software for the **the t.racks DSP 4x4 Mini Pro**
-(a 4-in/4-out XLR DSP that ships with Windows-only editor software).
+Open-source, cross-platform control software for the **t.racks DSP 4x4 Mini Pro**
+(a 4-in/4-out XLR DSP that ships with Windows-only editor software), and for
+**the t.amp DSP 4x4 Amp 4.250**, a 4-channel power amplifier built around the same DSP.
 
 <p align="center">
   <img src="docs/img/android-hero.png" width="300"
@@ -18,7 +19,8 @@ Open-source, cross-platform control software for the **the t.racks DSP 4x4 Mini 
 
 **[▶ Open the web app](https://glassontin.github.io/opendsp-4x4/)** — desktop Chrome/Edge over
 WebHID; nothing to install. &nbsp;·&nbsp; **[⬇ Android APK](https://github.com/GlassOnTin/opendsp-4x4/releases/latest)** —
-phone/tablet over USB-OTG. &nbsp;Plug the DSP in and tap *Connect*.
+phone/tablet over USB-OTG. &nbsp;Plug the DSP in and tap *Connect*. On a t.amp 4.250, pick it
+once under *System ▸ Device* (see [Supported devices](#supported-devices)).
 
 ![openDSP-4x4 web app: a patch-board view with input/output nodes, patch cables, and an interactive 7-band parametric EQ](docs/screenshot.png)
 
@@ -29,6 +31,25 @@ Goals:
   presets.
 - Clean, strongly-typed, well-separated codebase; everything driven by one documented
   protocol.
+
+## Supported devices
+
+Both units speak the same USB-HID protocol; what differs between them lives in a *device
+profile* ([`web/src/device/profiles.ts`](web/src/device/profiles.ts)).
+
+| | t.racks DSP 4x4 Mini Pro | the t.amp DSP 4x4 Amp 4.250 |
+|---|---|---|
+| Status | Verified (desktop + Android) | Verified on desktop (Chrome, macOS); Android untested |
+| Detection | Automatic | **Manual:** it reports the Mini Pro's firmware ID, so choose it under *System ▸ Device* (remembered) |
+| Preset pads | 1–7 | 1–3, matching the amp's front-panel P1–P3 |
+| Store / recall | ✓ | ✓ (store verified on hardware) |
+| Follows front-panel preset changes | Not yet (unverified there) | ✓ (the app re-reads the settings when you switch on the amp) |
+| ↺ reset to default | App defaults | The amp's factory values |
+| Front panel while connected | Not reported | **Locked** while USB is connected: *Disconnect* in the app and unplug USB to use the amp's buttons again |
+
+Have a related unit (DSP 206/408, Peavey VSX…)? *System ▸ Diagnostics* collects a read-only
+report and can test whether presets store on your unit; attach the JSON to an issue. Or record
+a USB session with the Windows editor ([`docs/CAPTURING.md`](docs/CAPTURING.md)).
 
 ## Status — desktop (WebHID) and Android (USB-OTG) apps both working and verified on hardware.
 
@@ -55,9 +76,8 @@ The protocol is the single source of truth and is implemented per-platform:
 - [`android/`](android/) — WebView shell + Kotlin USB-host layer for the Android USB-OTG build.
 - [`ANDROID.md`](ANDROID.md) — how the Android app is built (WebView + USB-bridge walkthrough).
 - [`docs/CAPTURING.md`](docs/CAPTURING.md) — record a USB session to help add support for more devices.
-- No Windows? *System ▸ Diagnostics* in the app collects a read-only report and can test
-  preset store on your unit — attach the JSON to an issue. Supported units are listed under
-  [Device profiles](PROTOCOL.md#device-profiles-other-units-on-the-same-protocol).
+- [`web/src/device/`](web/src/device/) — device profiles (per-unit presets, defaults, quirks);
+  protocol notes per unit under [Device profiles](PROTOCOL.md#device-profiles-other-units-on-the-same-protocol).
 
 ## Support
 openDSP-4x4 is free and AGPL-licensed. If it saved your gig, you can
@@ -65,8 +85,8 @@ openDSP-4x4 is free and AGPL-licensed. If it saved your gig, you can
 
 ## Legal
 Independent, **clean-room** interoperability implementation: the control protocol was
-developed solely by observing the device's USB-HID interface. "the t.racks" is a trademark
-of Thomann; this project is not affiliated with or endorsed by Thomann.
+developed solely by observing the device's USB-HID interface. "the t.racks"
+and "the t.amp" are trademarks of Thomann; this project is not affiliated with or endorsed by Thomann.
 
 Licensed under **GNU AGPL-3.0-or-later** (see `LICENSE`) — strong copyleft: any
 distributed or network-served derivative must publish its source under the same terms.
