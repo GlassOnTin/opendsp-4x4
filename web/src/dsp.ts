@@ -17,7 +17,11 @@ import {
 const ascii = (b: Uint8Array) => new TextDecoder().decode(b).replace(/\0+$/, "").trim();
 
 export class Dsp {
-  constructor(private readonly transport: DspTransport) {}
+  private readonly transport: DspTransport;
+
+  constructor(transport: DspTransport) {
+    this.transport = transport;
+  }
 
   /**
    * Wake/handshake: send the status query the device expects first after connect.

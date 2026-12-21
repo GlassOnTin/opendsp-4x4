@@ -1,0 +1,13 @@
+{
+  "name": "opendsp-4x4-mcp",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency stdio MCP server for the t.racks DSP 4x4 Mini Pro (reuses web/src protocol codec over Linux hidraw)",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "start": "node --experimental-strip-types src/server.ts",
+    "test": "node --experimental-strip-types --test 'test/*.test.ts'",
+    "typecheck": "../web/node_modules/.bin/tsc -p tsconfig.json"
+  }
+}
