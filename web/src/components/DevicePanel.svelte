@@ -54,10 +54,13 @@
   <strong class="hd">Device</strong>
   <label class="row">
     <select value={device.profileOverride ?? ""} onchange={(e) => device.setProfileOverride((e.currentTarget as HTMLSelectElement).value || null)}>
-      <option value="">Auto ({device.detectedProfile.name})</option>
+      <option value="">Auto-detect ({device.detectedProfile.name})</option>
       {#each PROFILES as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
   </label>
+  {#if !device.profileOverride}
+    <span class="muted hint">Some units (e.g. the t.amp 4.250) report the Mini Pro firmware ID — pick yours here.</span>
+  {/if}
 
   <strong class="hd">Diagnostics</strong>
   <div class="row">
@@ -88,6 +91,7 @@
 
 <style>
   .dev { display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; min-width: 18rem; }
+  .hint { font-size: .75rem; max-width: 22rem; }
   .hd { font-size: .82rem; color: var(--text-dim); }
   .row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
   select, textarea { background: var(--bg-elev); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .25rem; font: inherit; }

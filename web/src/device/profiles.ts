@@ -51,15 +51,18 @@ export const MINI_PRO: DeviceProfile = {
 
 /** the t.amp DSP 4x4 Amp 4.250 — 4-channel amp with the same DSP/HID protocol.
  *  Its front panel has 3 preset buttons; observed (issue #2) that device slots
- *  1/2/3 recall the unit's presets 1/2/3. Store behaviour still under test. */
+ *  1/2/3 recall the unit's presets 1/2/3. Store behaviour still under test.
+ *  Its firmware reports the SAME ids as the Mini Pro (0x13 "4x4MINIPRO V010",
+ *  0x52 "… 20230106A", 0x10 status 0x1f), so it can't be auto-detected from
+ *  them; HID product name is "Dsp Process" (Mini Pro's not yet recorded).
+ *  Selected manually under System > Device. */
 export const TAMP_4250: DeviceProfile = {
   id: "tamp-dsp4x4-4250",
   name: "the t.amp DSP 4x4 Amp 4.250",
   presets: pads([1, 2, 3], (s) => String(s)),
   storeVariant: "plain",
   storeVerified: false,
-  // Version string not yet recorded — matched loosely; the manual override covers misses.
-  matches: (v, p) => /4\.?250|T\.?AMP|AMP/i.test(v) || /4\.?250|AMP/i.test(p),
+  matches: () => false, // indistinguishable by version string — manual selection only
 };
 
 export const PROFILES: readonly DeviceProfile[] = [MINI_PRO, TAMP_4250];

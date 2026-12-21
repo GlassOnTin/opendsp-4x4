@@ -22,7 +22,8 @@ test("t.amp 4.250 profile: 3 pads labelled 1–3 on device slots 1–3 (issue #2
 test("detectProfile: Mini Pro version string; unknown falls back to Mini Pro", () => {
   assert.equal(detectProfile("4x4MINIPRO V010"), MINI_PRO);
   assert.equal(detectProfile("SOMETHING ELSE"), MINI_PRO);
-  assert.equal(detectProfile("4.250 V001"), TAMP_4250);
+  // The 4.250 reports the Mini Pro's firmware id (recorded on hardware), so it can't auto-detect.
+  assert.equal(detectProfile("4x4MINIPRO V010", "Dsp Process"), MINI_PRO);
   assert.equal(profileById(TAMP_4250.id), TAMP_4250);
   assert.equal(profileById("nope"), undefined);
   assert.equal(new Set(PROFILES.map((p) => p.id)).size, PROFILES.length);

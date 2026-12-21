@@ -17,7 +17,7 @@
   <strong>openDSP-4x4</strong><span class="muted"> · {device.profile.name}</span>
   <span class="spacer"></span>
   <span class="dot" class:ok={device.connected}></span>
-  <span class="status" class:ok={device.connected}>{device.connected ? device.version || device.productName : device.error || "Not connected"}</span>
+  <span class="status" class:ok={device.connected}>{device.connected ? (device.version ? `fw ${device.version}` : device.productName) : device.error || "Not connected"}</span>
   <button class="primary" onclick={() => device.connect()}>{device.connected ? "Reconnect…" : "Connect DSP…"}</button>
 </header>
 

@@ -131,13 +131,13 @@ a handful of low opcodes seen in the startup handshake are unmapped readback var
 
 Some units answer on the same VID/PID with the same framing and opcodes but differ in
 front-panel/preset layout. Those differences live in `web/src/device/profiles.ts`; the codec
-is shared. The profile is auto-detected from the `0x13` version string (manual override under
-*System ▸ Device*); unknown strings fall back to the Mini Pro.
+is shared. The profile is auto-detected from the `0x13` version string where that's unique
+(manual override under *System ▸ Device*); unknown strings fall back to the Mini Pro.
 
 | profile | presets (pad → device slot) | store | status |
 |---|---|---|---|
 | t.racks DSP 4x4 Mini Pro (`4x4MINIPRO V010`) | 1–7 → 0–6 | `0x21 [slot]` | verified |
-| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | under test | connects over USB-HID; recall, test tone and output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)); version string and store sequence not yet recorded |
+| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | under test | same USB-HID protocol and 450-byte preset image; recall, test tone, output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)). **Reports the Mini Pro's ids** (`0x13` `4x4MINIPRO V010`, `0x52` `… 20230106A`, `0x10`→`1f`, `0x2c`→`00 27 0f 00 00 00 00`, `0x14`→`02`), HID product name `Dsp Process` — select manually. All 30 preset-name slots answer. |
 
 **Store variants** under test (`web/src/device/store.ts`): `plain` = `0x21 [slot]`; `named` =
 `0x26 [name]` then `0x21`; `finalized` = `0x12` then `0x21`; `named+finalized`. The editor's
