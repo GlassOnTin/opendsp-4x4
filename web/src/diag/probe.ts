@@ -26,7 +26,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const OUT1 = 0x04;
 
 /** Anything that can send a request frame and return the parsed reply (Dsp satisfies this). */
-export interface Sender { send(frame: Uint8Array, timeoutMs?: number): Promise<Reply>; }
+export interface Sender { send(frame: Uint8Array, timeoutMs?: number, attemptMs?: number): Promise<Reply>; }
 
 /** Trim a 64-byte request report to the meaningful frame (through the checksum). */
 function frameHex(f: Uint8Array): string {
@@ -36,11 +36,11 @@ function frameHex(f: Uint8Array): string {
 
 /** Send one frame and record the reply. With `expect`, a reply carrying another
  *  code (a late reply to an earlier request) is discarded and the frame re-sent once. */
-export async function probeStep(dsp: Sender, frame: Uint8Array, timeoutMs = 800, expect?: number): Promise<ProbeStep> {
+export async function probeStep(dsp: Sender, frame: Uint8Array, timeoutMs = 800, expect?: number, attemptMs?: number): Promise<ProbeStep> {
   const base = { request: frameHex(frame), command: commandName(frame[5] ?? 0) };
   try {
-    let r = await dsp.send(frame, timeoutMs);
-    if (expect !== undefined && r.code !== expect) r = await dsp.send(frame, timeoutMs);
+    let r = await dsp.send(frame, timeoutMs, attemptMs);
+    if (expect !== undefined && r.code !== expect) r = await dsp.send(frame, timeoutMs, attemptMs);
     return { ...base, ok: true, replyCode: `0x${r.code.toString(16).padStart(2, "0")}`, data: hex(r.data), ascii: printable(r.data), checksumOk: r.checksumOk };
   } catch (e) {
     return { ...base, ok: false, error: (e as Error).message };
@@ -107,12 +107,12 @@ export async function storeRoundTrip(dsp: Sender, slot: number, variant: StoreVa
   const liveReadback = await out1();
   if (liveReadback !== marker) notes.push(`live readback of Out 1 gain didn't follow the write (${liveReadback} ≠ ${marker}); result can't be trusted`);
 
-  for (const f of storeSequence(variant, slot, name)) steps.push(await probeStep(dsp, f, 2000));
+  for (const f of storeSequence(variant, slot, name)) steps.push(await probeStep(dsp, f, 3000, undefined, 3000));
   await sleep(400);
 
   steps.push(await probeStep(dsp, levelRawFrame(OUT1, original)));
   await sleep(150);
-  steps.push(await probeStep(dsp, recallPresetFrame(slot), 2000));
+  steps.push(await probeStep(dsp, recallPresetFrame(slot), 3000, undefined, 3000));
   await sleep(600);
   const afterRecall = await out1();
 
@@ -124,7 +124,7 @@ export async function storeRoundTrip(dsp: Sender, slot: number, variant: StoreVa
 
   // Tidy up: original gain live; if storing works, re-store so the slot has no marker.
   steps.push(await probeStep(dsp, levelRawFrame(OUT1, original)));
-  if (verdict === "stored") for (const f of storeSequence(variant, slot, name)) steps.push(await probeStep(dsp, f, 2000));
+  if (verdict === "stored") for (const f of storeSequence(variant, slot, name)) steps.push(await probeStep(dsp, f, 3000, undefined, 3000));
 
   return { kind: "opendsp-store-roundtrip", slot, variant, verdict, notes, gains: { original, marker, liveReadback, afterRecall }, steps };
 }

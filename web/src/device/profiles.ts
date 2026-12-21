@@ -35,6 +35,8 @@ export interface DeviceProfile {
   /** 0x14 reports the currently loaded preset slot: read on connect and polled,
    *  so front-panel preset changes show up (and re-read the state) in the app. */
   tracksCurrentPreset: boolean;
+  /** Send 0x12 (handshake finalize) after connecting, as the Windows editor does. */
+  finalizeOnConnect: boolean;
   /** Matches the 0x13 version string (and/or the HID product name). */
   matches(version: string, productName: string): boolean;
 }
@@ -50,12 +52,13 @@ export const MINI_PRO: DeviceProfile = {
   storeVariant: "plain",
   storeVerified: true,
   tracksCurrentPreset: false, // likely the same firmware behaviour; unverified on a Mini Pro
+  finalizeOnConnect: false,   // original behaviour
   matches: (v) => /MINIPRO/i.test(v),
 };
 
 /** the t.amp DSP 4x4 Amp 4.250 — 4-channel amp with the same DSP/HID protocol.
  *  Its front panel has 3 preset buttons; observed (issue #2) that device slots
- *  1/2/3 recall the unit's presets 1/2/3. Store behaviour still under test.
+ *  1/2/3 recall the unit's presets 1/2/3. Plain 0x21 store verified on hardware.
  *  Its firmware reports the SAME ids as the Mini Pro (0x13 "4x4MINIPRO V010",
  *  0x52 "… 20230106A", 0x10 status 0x1f), so it can't be auto-detected from
  *  them; HID product name is "Dsp Process" (Mini Pro's not yet recorded).
@@ -65,8 +68,11 @@ export const TAMP_4250: DeviceProfile = {
   name: "the t.amp DSP 4x4 Amp 4.250",
   presets: pads([1, 2, 3], (s) => String(s)),
   storeVariant: "plain",
-  storeVerified: false,
+  storeVerified: true, // store round-trip on hardware: marker written to slot 1 came back on recall
   tracksCurrentPreset: true, // 0x14 = 02 with P2 selected on the front panel (2 reports)
+  // Hypothesis: without the editor's closing 0x12 the unit stays in a host session with
+  // its front-panel preset buttons locked (observed until power-cycle). Unverified.
+  finalizeOnConnect: true,
   matches: () => false, // indistinguishable by version string — manual selection only
 };
 

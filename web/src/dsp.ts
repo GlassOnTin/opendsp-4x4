@@ -14,6 +14,9 @@ import {
   compressorFrame, gateFrame, routingFrame,
 } from "./protocol/blocks.ts";
 
+/** Timeout for commands that load/write a whole preset. */
+export const SLOW_MS = 3000;
+
 const ascii = (b: Uint8Array) => new TextDecoder().decode(b).replace(/\0+$/, "").trim();
 
 export class Dsp {
@@ -50,8 +53,10 @@ export class Dsp {
   setPolarity(chan: number, invert: boolean): Promise<Reply> { return this.send(polarityFrame(chan, invert)); }
   setLevelRaw(chan: number, raw16: number): Promise<Reply> { return this.send(levelRawFrame(chan, raw16)); }
   setLevelDb(chan: number, db: number): Promise<Reply> { return this.send(levelDbFrame(chan, db)); }
-  recallPreset(slot: number): Promise<Reply> { return this.send(recallPresetFrame(slot)); }
-  storePreset(slot: number): Promise<Reply> { return this.send(storePresetFrame(slot)); }
+  // Recall/store make the unit load/write a whole preset before it replies; give it
+  // time and send once (re-sending a recall mid-load caused reply timeouts).
+  recallPreset(slot: number): Promise<Reply> { return this.send(recallPresetFrame(slot), SLOW_MS, SLOW_MS); }
+  storePreset(slot: number): Promise<Reply> { return this.send(storePresetFrame(slot), SLOW_MS, SLOW_MS); }
   finalize(): Promise<Reply> { return this.send(finalizeFrame()); }
 
   // --- DSP blocks (params are protocol-native; UI applies dB/Hz calibration first) ---
@@ -70,7 +75,7 @@ export class Dsp {
   setPassword(pw: string): Promise<Reply> { return this.send(setPasswordFrame(pw)); }
 
   /** Send a pre-built request frame and parse the reply. */
-  async send(frame: Uint8Array, timeoutMs?: number): Promise<Reply> {
-    return parseReply(await this.transport.request(frame, timeoutMs));
+  async send(frame: Uint8Array, timeoutMs?: number, attemptMs?: number): Promise<Reply> {
+    return parseReply(await this.transport.request(frame, timeoutMs, attemptMs));
   }
 }

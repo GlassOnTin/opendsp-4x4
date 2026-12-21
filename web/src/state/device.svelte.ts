@@ -3,7 +3,7 @@
 // are converted to wire values via the Calibration seam.
 import { WebHidTransport } from "../transport/webhid.ts";
 import { NativeTransport } from "../transport/native.ts";
-import { Dsp } from "../dsp.ts";
+import { Dsp, SLOW_MS } from "../dsp.ts";
 import { defaultCalibration, type Calibration } from "../eq/calibration.ts";
 import { getLevelsFrame, gainRawToDb, getCurrentPresetFrame } from "../protocol/control.ts";
 import { Command } from "../protocol/commands.ts";
@@ -46,6 +46,8 @@ export class DeviceStore {
   detectedProfile = $state<DeviceProfile>(MINI_PRO);
 
   private dsp: Dsp | null = null;
+  private transport: WebHidTransport | NativeTransport | null = null;
+  private unsubDisconnect: (() => void) | null = null;
   private cal: Calibration = defaultCalibration;
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private meterTimer?: ReturnType<typeof setInterval>;
@@ -77,7 +79,10 @@ export class DeviceStore {
 
   private async _bind(t: WebHidTransport | NativeTransport | null): Promise<void> {
     if (!t) return;
+    if (this.transport) await this.disconnect(); // "Connect" while connected: drop the old session first
     await t.open();
+    this.transport = t;
+    this.unsubDisconnect = t.onDisconnect(() => this.lost("Disconnected — the unit was unplugged or switched off"));
     this.dsp = new Dsp(t);
     this.version = await this.dsp.getVersion(); // self-wakes (0x10 then 0x13)
     this.productName = t.productName;
@@ -87,6 +92,7 @@ export class DeviceStore {
     this.error = "";
     try { await this.hydrate(); } catch { /* readback is best-effort; UI keeps defaults */ }
     await this.readCurrentPreset();
+    if (this.profile.finalizeOnConnect) { try { await this.dsp.finalize(); } catch { /* best-effort */ } }
     this.startMeters();
   }
 
@@ -297,13 +303,31 @@ export class DeviceStore {
     const label = this.padLabel(slot);
     this.say(`Storing to preset ${label}…`);
     try {
-      for (const f of frames) await dsp.send(f, 2000);
+      for (const f of frames) await dsp.send(f, SLOW_MS, SLOW_MS);
       this.activePreset = slot;
       this.unsaved = false;
       this.say(this.profile.storeVerified
         ? `Stored to preset ${label} ✓`
         : `Store sent to preset ${label} — the unit replied, but store isn't verified on this model yet (System ▸ Diagnostics ▸ store test)`);
     } catch (e) { this.say(`Store to preset ${label} failed: ${(e as Error).message}`, false); }
+  }
+
+  /** Forget the session after the device went away (no I/O: it's gone). */
+  private lost(msg: string): void {
+    this.stopMeters();
+    this.unsubDisconnect?.(); this.unsubDisconnect = null;
+    this.dsp = null; this.transport = null;
+    this.connected = false;
+    this.activePreset = -1;
+    this.unsaved = false;
+    this.error = msg;
+  }
+
+  /** Close the USB session on purpose (frees the unit for its own front panel). */
+  async disconnect(): Promise<void> {
+    const t = this.transport;
+    this.lost("Disconnected");
+    try { await t?.close(); } catch { /* already gone */ }
   }
 
   /** Force a device profile (persisted in this browser), or null to auto-detect. */

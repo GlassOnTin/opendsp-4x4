@@ -25,7 +25,11 @@
   {:else}
     <span class="status">{device.error || "Not connected"}</span>
   {/if}
-  <button class="primary" onclick={() => device.connect()}>{device.connected ? "Reconnect…" : "Connect DSP…"}</button>
+  {#if device.connected}
+    <button onclick={() => device.disconnect()} title="Close the USB session (the unit's own controls take over)">Disconnect</button>
+  {:else}
+    <button class="primary" onclick={() => device.connect()}>Connect DSP…</button>
+  {/if}
 </header>
 
 <PresetPads />

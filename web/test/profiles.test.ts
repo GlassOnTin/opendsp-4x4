@@ -13,6 +13,7 @@ test("Mini Pro profile keeps the original behaviour: 7 pads = slots 0–6, plain
   assert.deepEqual(MINI_PRO.presets.map((p) => p.slot), [0, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual(MINI_PRO.presets.map((p) => p.label), ["1", "2", "3", "4", "5", "6", "7"]);
   assert.equal(MINI_PRO.storeVariant, "plain");
+  assert.equal(MINI_PRO.finalizeOnConnect, false); // original handshake unchanged
 });
 
 test("t.amp 4.250 profile: 3 pads labelled 1–3 on device slots 1–3 (issue #2)", () => {
@@ -101,4 +102,10 @@ test("current-preset tracking: 4.250 only; GOLDEN 0x14 query", () => {
   assert.equal(TAMP_4250.tracksCurrentPreset, true);
   assert.equal(MINI_PRO.tracksCurrentPreset, false);
   assert.equal(hex(getCurrentPresetFrame(), 9), "10 02 00 01 01 14 10 03 15"); // matches the hardware report
+});
+
+test("t.amp 4.250: plain store verified on hardware; finalizes the handshake on connect", () => {
+  assert.equal(TAMP_4250.storeVariant, "plain");
+  assert.equal(TAMP_4250.storeVerified, true);
+  assert.equal(TAMP_4250.finalizeOnConnect, true);
 });
