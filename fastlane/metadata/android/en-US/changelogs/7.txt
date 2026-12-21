@@ -1,0 +1,1 @@
+Added REW filter text import for output PEQ bands (paste or file load, 7-band limit with clamping warnings, optional preamp offset, and linked-channel mirroring). Also double-click a parameter dial to type an exact value.

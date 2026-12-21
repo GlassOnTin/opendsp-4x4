@@ -38,7 +38,7 @@ it directly (write a known value, read it back, match the bytes); see [`PROTOCOL
 The protocol is the single source of truth and is implemented per-platform:
 
 - **`web/`** — TypeScript + **WebHID** desktop app (Chrome/Edge). Zero-install. Routing,
-  gain/mute/polarity, 7-band PEQ, crossovers, compressor, gate, delay, presets, live meters
+  gain/mute/polarity, 7-band PEQ (with REW text import), crossovers, compressor, gate, delay, presets, live meters
   and full device-state readback are implemented and **live-verified on the hardware**.
   Known gaps: PEQ Q scaling is provisional and gate timing isn't yet calibrated to ms.
 - **`android/`** — a thin **WebView** shell that loads the same web UI (bundled offline) and
@@ -51,6 +51,7 @@ The protocol is the single source of truth and is implemented per-platform:
 ## Repo layout
 - [`PROTOCOL.md`](PROTOCOL.md) — the wire protocol (frame format, command codes, data model).
 - [`web/`](web/) — TypeScript protocol codec + WebHID app (also bundled into the Android shell).
+- [`mcp/`](mcp/) — zero-dependency stdio MCP server reusing `web/src/` over Linux `/dev/hidraw*`.
 - [`android/`](android/) — WebView shell + Kotlin USB-host layer for the Android USB-OTG build.
 - [`ANDROID.md`](ANDROID.md) — how the Android app is built (WebView + USB-bridge walkthrough).
 - [`docs/CAPTURING.md`](docs/CAPTURING.md) — record a USB session to help add support for more devices.
