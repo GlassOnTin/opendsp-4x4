@@ -137,7 +137,7 @@ is shared. The profile is auto-detected from the `0x13` version string where tha
 | profile | presets (pad → device slot) | store | status |
 |---|---|---|---|
 | t.racks DSP 4x4 Mini Pro (`4x4MINIPRO V010`) | 1–7 → 0–6 | `0x21 [slot]` | verified |
-| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | `0x21 [slot]` (verified by store round-trip) | same USB-HID protocol and 450-byte preset image; recall, test tone, output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)). **Reports the Mini Pro's ids** (`0x13` `4x4MINIPRO V010`, `0x52` `… 20230106A`, `0x10`→`1f`, `0x2c`→`00 27 0f 00 00 00 00`, `0x14`→`02`), HID product name `Dsp Process` — select manually. All 30 preset-name slots answer. |
+| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | `0x21 [slot]` (verified by store round-trip) | same USB-HID protocol and 450-byte preset image; recall, test tone, output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)). **Reports the Mini Pro's ids** (`0x13` `4x4MINIPRO V010`, `0x52` `… 20230106A`, `0x10`→`1f`, `0x2c`→`00 27 0f 00 00 00 00`, `0x14`→`02`), HID product name `Dsp Process` (manufacturer `Musicrown`; Chrome shows `Musicrown Dsp Process`), **identical on the Mini Pro**, so there's nothing to auto-detect from — select manually. All 30 preset-name slots answer. |
 
 **Store variants** under test (`web/src/device/store.ts`): `plain` = `0x21 [slot]`; `named` =
 `0x26 [name]` then `0x21`; `finalized` = `0x12` then `0x21`; `named+finalized`. The editor's
@@ -153,7 +153,8 @@ startup ends with `0x12`, which this app doesn't otherwise send, hence the `fina
 **Current preset (`0x14`)** — on the t.amp 4.250 the one-byte `0x14` reply equals the preset
 slot loaded from the front panel (`02` with P2 selected, in two separate reports). The app
 reads it on connect and polls it once a second; when it changes, the full state is re-read.
-The Mini Pro answers `0x14` too and runs the same firmware, so this probably holds there as
+The Mini Pro answers `0x14` → `00` with slot 0 loaded (checked upstream), consistent with the same
+meaning; it hasn't been seen to follow a preset change there yet, so this probably holds there as
 well, but it's unverified, so the Mini Pro profile doesn't poll it yet.
 
 **Timing** — `0x20` recall and `0x21` store are acknowledged (`0x01`) only after the unit has

@@ -40,7 +40,7 @@ profile* ([`web/src/device/profiles.ts`](web/src/device/profiles.ts)).
 | | t.racks DSP 4x4 Mini Pro | the t.amp DSP 4x4 Amp 4.250 |
 |---|---|---|
 | Status | Verified (desktop + Android) | Verified on desktop (Chrome, macOS); Android untested |
-| Detection | Automatic | **Manual:** it reports the Mini Pro's firmware ID, so choose it under *System ▸ Device* (remembered) |
+| Detection | Automatic | **Manual:** it identifies exactly like the Mini Pro (same USB name and firmware ID), so choose it under *System ▸ Device* (remembered) |
 | Preset pads | 1–7 | 1–3, matching the amp's front-panel P1–P3 |
 | Store / recall | ✓ | ✓ (store verified on hardware) |
 | Follows front-panel preset changes | Not yet (unverified there) | ✓ (the app re-reads the settings when you switch on the amp) |

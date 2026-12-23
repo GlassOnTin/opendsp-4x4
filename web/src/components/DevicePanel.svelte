@@ -63,7 +63,7 @@
     </select>
   </label>
   {#if !device.profileOverride}
-    <span class="muted hint">Some units (e.g. the t.amp 4.250) report the Mini Pro firmware ID — pick yours here.</span>
+    <span class="muted hint">Some units (e.g. the t.amp 4.250) identify exactly like the Mini Pro — pick yours here.</span>
   {/if}
 
   <strong class="hd">Diagnostics</strong>

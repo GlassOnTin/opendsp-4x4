@@ -66,7 +66,8 @@ export const MINI_PRO: DeviceProfile = {
  *  1/2/3 recall the unit's presets 1/2/3. Plain 0x21 store verified on hardware.
  *  Its firmware reports the SAME ids as the Mini Pro (0x13 "4x4MINIPRO V010",
  *  0x52 "… 20230106A", 0x10 status 0x1f), so it can't be auto-detected from
- *  them; HID product name is "Dsp Process" (Mini Pro's not yet recorded).
+ *  them; HID product name "Dsp Process" (manufacturer "Musicrown") is identical too
+ *  (Mini Pro checked by the upstream maintainer).
  *  Selected manually under System > Device. */
 export const TAMP_4250: DeviceProfile = {
   id: "tamp-dsp4x4-4250",
