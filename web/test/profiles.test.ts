@@ -4,8 +4,9 @@ import { detectProfile, profileById, MINI_PRO, TAMP_4250, PROFILES } from "../sr
 import { storeSequence } from "../src/device/store.ts";
 import { setNameFrame, getCurrentPresetFrame } from "../src/protocol/control.ts";
 import { defaultChannel, DEFAULT_COMP, DEFAULT_GATE } from "../src/state/model.ts";
-import { frameWrap, parseReply } from "../src/protocol/frame.ts";
-import { storeRoundTrip, type Sender } from "../src/diag/probe.ts";
+import { frameWrap } from "../src/protocol/frame.ts";
+import { Dsp } from "../src/dsp.ts";
+import { storeRoundTrip } from "../src/diag/probe.ts";
 import type { DspTransport } from "../src/transport/transport.ts";
 
 const hex = (b: Uint8Array, n = b.length) => Array.from(b.slice(0, n), (x) => x.toString(16).padStart(2, "0")).join(" ");
@@ -45,12 +46,6 @@ test("setNameFrame pads to 14 ASCII bytes", () => {
   assert.equal(new TextDecoder().decode(f.slice(6, 20)), "Club          ");
 });
 
-// Minimal Dsp stand-in (dsp.ts uses TS parameter properties, which node's strip-only mode can't load).
-class Dsp implements Sender {
-  constructor(t: DspTransport) { this.t = t; }
-  private t: DspTransport;
-  async send(f: Uint8Array, ms?: number) { return parseReply(await this.t.request(f, ms)); }
-}
 
 // --- simulated unit for the store round-trip probe ---
 // Holds a 450-byte live image + stored slots. `acceptStore(prevCodes)` decides
