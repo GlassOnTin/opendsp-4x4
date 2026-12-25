@@ -75,6 +75,11 @@ export function readChannelFrame(index: number): Uint8Array {
   return buildRequest(Command.READ_CHANNEL, Uint8Array.of(index & 0xff));
 }
 
+/** Query 0x14: one byte; on the t.amp 4.250 this is the currently loaded preset slot. */
+export function getCurrentPresetFrame(): Uint8Array {
+  return buildRequest(Command.GET_FLAG);
+}
+
 /** Finalize the startup handshake (device acks). */
 export function finalizeFrame(): Uint8Array {
   return buildRequest(Command.INIT_DONE);
@@ -98,4 +103,10 @@ export function setPasswordFrame(pw: string): Uint8Array {
 export function peqBandRawFrame(chan: number, band: number, f16: number, q16: number, g16: number): Uint8Array {
   const le = (v: number) => [v & 0xff, (v >> 8) & 0xff];
   return buildRequest(Command.PEQ_BAND, Uint8Array.of(chan & 0xff, band & 0xff, ...le(f16), ...le(q16), ...le(g16), 0));
+}
+
+/** Set the current preset name: 14 ASCII bytes, space-padded (0x26). */
+export function setNameFrame(name: string): Uint8Array {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "?").slice(0, 14).padEnd(14, " ");
+  return buildRequest(Command.SET_NAME, new TextEncoder().encode(ascii));
 }

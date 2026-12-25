@@ -6,7 +6,7 @@ export const Command = {
   GET_STATUS: 0x10,    // reply 1 byte (model/status, observed 0x1f)
   INIT_DONE: 0x12,     // finalize handshake; device acks reply code 0x01
   GET_VERSION: 0x13,   // reply ASCII version "4x4MINIPRO V010"
-  GET_FLAG: 0x14,      // reply 1 byte
+  GET_FLAG: 0x14,      // reply 1 byte — the current preset slot on the t.amp 4.250 (see PROTOCOL.md)
   GET_FLAGS_BLOCK: 0x22, // reply 30-byte flags/link table
   READ_CHANNEL: 0x27,  // [index 0..8] -> reply code 0x24, 50-byte channel state
   READ_PRESET_NAME: 0x29, // [index 0..29] -> reply 14-byte preset name

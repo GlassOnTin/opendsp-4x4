@@ -3,7 +3,7 @@
   import { makeScales } from "../eq/scales.ts";
   import type { ChannelEq } from "../eq/types.ts";
   import { PeqType } from "../protocol/commands.ts";
-  import { DEFAULT_BAND_FREQS } from "../state/model.ts";
+  import { device } from "../state/device.svelte.ts";
 
   let { eq = $bindable(), onCommit }: {
     eq: ChannelEq;
@@ -67,7 +67,8 @@
   }
   function resetBand(i: number) {
     const b = eq.bands[i]!;
-    b.freqHz = DEFAULT_BAND_FREQS[i] ?? 1000; b.gainDb = 0; b.bwOct = 1; b.type = PeqType.PEAK; b.bypass = false;
+    const d = device.defaults.bands[i];
+    b.freqHz = d?.freqHz ?? 1000; b.gainDb = d?.gainDb ?? 0; b.bwOct = d?.bwOct ?? 1; b.type = d?.type ?? PeqType.PEAK; b.bypass = false;
     onCommit?.("band", i);
   }
   function cycleType(i: number, e: MouseEvent) { e.preventDefault(); const b = eq.bands[i]!; b.type = (b.type + 1) % 7; onCommit?.("band", i); }

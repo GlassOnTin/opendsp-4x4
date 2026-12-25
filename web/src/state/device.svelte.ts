@@ -3,15 +3,24 @@
 // are converted to wire values via the Calibration seam.
 import { WebHidTransport } from "../transport/webhid.ts";
 import { NativeTransport } from "../transport/native.ts";
-import { Dsp } from "../dsp.ts";
+import { Dsp, SLOW_MS } from "../dsp.ts";
 import { defaultCalibration, type Calibration } from "../eq/calibration.ts";
-import { getLevelsFrame, gainRawToDb } from "../protocol/control.ts";
+import { getLevelsFrame, gainRawToDb, getCurrentPresetFrame } from "../protocol/control.ts";
+import { Command } from "../protocol/commands.ts";
 import { thresholdRawToDb, samplesToMs, rawToQ, peqIndexToHz } from "../protocol/blocks.ts";
 import { levelsFromReply, reconstructPresetImage, parsePresetImage } from "../protocol/readback.ts";
-import { makeChannels, OUT_BASE, DEFAULT_BAND_FREQS, type Channel } from "./model.ts";
+import { makeChannels, OUT_BASE, type Channel } from "./model.ts";
+import { defaultsFor } from "../device/defaults.ts";
 import type { ChannelEq, PeqBand } from "../eq/types.ts";
+import { detectProfile, profileById, MINI_PRO, type DeviceProfile } from "../device/profiles.ts";
+import { storeSequence } from "../device/store.ts";
 
 const DEFAULTS_KEY = "opendsp-defaults";
+const PROFILE_KEY = "opendsp-profile"; // manual device-profile override (this browser)
+
+const readOverride = (): string | null => {
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(PROFILE_KEY) : null; } catch { return null; }
+};
 
 export class DeviceStore {
   connected = $state(false);
@@ -19,14 +28,30 @@ export class DeviceStore {
   version = $state("");
   error = $state("");
   presetName = $state("");
-  activePreset = $state(-1); // last-recalled preset slot (highlights its pad); -1 = unknown on connect
+  activePreset = $state(-1); // loaded preset slot (highlights its pad); -1 = unknown
+  /** Feedback for the last store/recall (shown under the preset pads); "" = none. */
+  presetStatus = $state("");
+  presetStatusOk = $state(true);
+  /** Edits sent since the last recall/store/read-back: live on the unit, not saved to a preset. */
+  unsaved = $state(false);
   hasDefaults = $state(typeof localStorage !== "undefined" && localStorage.getItem(DEFAULTS_KEY) !== null);
   channels = $state<Channel[]>(makeChannels());
   routing = $state<number[]>([0x01, 0x02, 0x04, 0x08]); // Out1..4 input masks (default diagonal)
   selected = $state(-1); // selected channel index; -1 = nothing open (collapsed overview on load)
   eqLink = $state<Record<number, number>>({}); // output index -> linked partner (symmetric); EQ edits mirror
+  /** Active device profile (auto-detected from the version string unless overridden). */
+  profile = $state<DeviceProfile>(profileById(readOverride()) ?? MINI_PRO);
+  /** Profile id the user forced, or null for auto-detect. */
+  profileOverride = $state<string | null>(readOverride());
+  /** Profile auto-detection picked from the version string (shown next to the override). */
+  detectedProfile = $state<DeviceProfile>(MINI_PRO);
+
+  /** What ↺ resets to: the active profile's factory values, else the app defaults. */
+  defaults = $derived(defaultsFor(this.profile, defaultCalibration));
 
   private dsp: Dsp | null = null;
+  private transport: WebHidTransport | NativeTransport | null = null;
+  private unsubDisconnect: (() => void) | null = null;
   private cal: Calibration = defaultCalibration;
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private meterTimer?: ReturnType<typeof setInterval>;
@@ -58,13 +83,19 @@ export class DeviceStore {
 
   private async _bind(t: WebHidTransport | NativeTransport | null): Promise<void> {
     if (!t) return;
+    if (this.transport) await this.disconnect(); // "Connect" while connected: drop the old session first
     await t.open();
+    this.transport = t;
+    this.unsubDisconnect = t.onDisconnect(() => this.lost("Disconnected — the unit was unplugged or switched off"));
     this.dsp = new Dsp(t);
     this.version = await this.dsp.getVersion(); // self-wakes (0x10 then 0x13)
     this.productName = t.productName;
+    this.detectedProfile = detectProfile(this.version, this.productName);
+    this.profile = profileById(this.profileOverride) ?? this.detectedProfile;
     this.connected = true;
     this.error = "";
     try { await this.hydrate(); } catch { /* readback is best-effort; UI keeps defaults */ }
+    await this.readCurrentPreset();
     this.startMeters();
   }
 
@@ -78,6 +109,7 @@ export class DeviceStore {
     }
     const pr = parsePresetImage(reconstructPresetImage(pages));
     this.lastReadback = pr; // raw readback kept for calibration/debug (no extra device I/O)
+    this.unsaved = false; // the UI now mirrors the unit
     this.presetName = pr.presetName;
     pr.inputs.forEach((c, i) => {
       const ch = this.ch(i);
@@ -125,15 +157,42 @@ export class DeviceStore {
     return out;
   }
 
-  /** Poll the device's 8 I/O levels (~10 Hz) into channel meters. */
+  /** Read the loaded preset slot (profiles where 0x14 reports it). Returns true if it changed. */
+  private async readCurrentPreset(): Promise<boolean> {
+    if (!this.dsp || !this.profile.tracksCurrentPreset) return false;
+    try {
+      const r = await this.dsp.send(getCurrentPresetFrame());
+      if (r.code !== Command.GET_FLAG || r.data.length < 1) return false; // stray/late reply: ignore
+      const slot = r.data[0]!;
+      if (slot === this.activePreset) return false;
+      this.activePreset = slot;
+      return true;
+    } catch { return false; }
+  }
+
+  /** Poll the device's 8 I/O levels (~10 Hz) into channel meters; once a second
+   *  also check the loaded preset, and re-read everything if it changed on the unit. */
   private startMeters(): void {
     this.stopMeters();
     let busy = false; // skip a tick if the previous poll hasn't replied — avoids piling up the transport
+    let tick = 0;
     this.meterTimer = setInterval(() => {
       if (!this.dsp || busy) return;
       busy = true;
+      if (this.profile.tracksCurrentPreset && ++tick % 10 === 0) {
+        void this.readCurrentPreset()
+          .then((changed) => {
+            if (!changed) return;
+            this.say(this.unsaved
+              ? `Preset ${this.padLabel(this.activePreset)} loaded on the unit — unsaved changes were replaced`
+              : `Preset ${this.padLabel(this.activePreset)} loaded on the unit`, !this.unsaved);
+            return this.refresh();
+          })
+          .finally(() => { busy = false; });
+        return;
+      }
       void this.dsp.send(getLevelsFrame()).then((r) => {
-        const lv = levelsFromReply(r);
+        const lv = levelsFromReply(r); // null for a stray non-0x40 reply
         if (lv) for (let i = 0; i < 8; i++) this.ch(i).meter = lv[i]!;
       }).catch(() => {}).finally(() => { busy = false; });
     }, 100);
@@ -142,6 +201,7 @@ export class DeviceStore {
 
   /** Debounce by key; coalesces rapid changes (e.g. a fader/EQ drag) into one send. */
   private commit(key: string, fn: () => void, delay = 40): void {
+    this.unsaved = true;
     const prev = this.timers.get(key);
     if (prev) clearTimeout(prev);
     this.timers.set(key, setTimeout(() => {
@@ -176,10 +236,35 @@ export class DeviceStore {
   private sendHpf(i: number): void { const x = this.ch(i).eq!.hpf; this.commit(`hpf${i}`, () => this.dsp!.crossoverHpf(i, this.cal.xoverHzToRaw(x.freqHz), x.slope)); }
   private sendLpf(i: number): void { const x = this.ch(i).eq!.lpf; this.commit(`lpf${i}`, () => this.dsp!.crossoverLpf(i, this.cal.xoverHzToRaw(x.freqHz), x.slope)); }
 
-  /** Reset one PEQ band to its default (centre freq, 0 dB, 1 oct, peak). */
+  // --- reset to defaults (values from model.ts) ---
+  resetGain(i: number): void { this.setGainDb(i, this.defaults.gainDb); }
+  resetDelay(i: number): void { this.setDelayMs(i, this.defaults.delayMs); }
+  resetComp(i: number): void { const ch = this.ch(i); if (!ch.comp) return; ch.comp = { ...this.defaults.comp }; this.commitComp(i); }
+  resetGate(i: number): void { const ch = this.ch(i); if (!ch.gate) return; ch.gate = { ...this.defaults.gate }; this.commitGate(i); }
+  resetCrossover(i: number): void {
+    const eq = this.ch(i).eq; if (!eq) return;
+    eq.hpf = { ...this.defaults.hpf }; eq.lpf = { ...this.defaults.lpf };
+    this.commitHpf(i); this.commitLpf(i);
+  }
+  resetBands(i: number): void {
+    const eq = this.ch(i).eq; if (!eq) return;
+    for (let b = 0; b < eq.bands.length; b++) this.resetBand(i, b);
+  }
+  /** Every setting of one channel back to default (routing and name untouched). */
+  resetChannel(i: number): void {
+    const ch = this.ch(i);
+    this.resetGain(i);
+    if (ch.mute) this.setMute(i, false);
+    if (ch.polarity) this.setPolarity(i, false);
+    this.resetGate(i);
+    if (ch.isOutput) { this.resetDelay(i); this.resetComp(i); this.resetCrossover(i); this.resetBands(i); }
+  }
+
+  /** Reset one PEQ band to its default (freq, gain, bandwidth, type), enabled. */
   resetBand(i: number, band: number): void {
     const b = this.ch(i).eq!.bands[band]!;
-    b.freqHz = DEFAULT_BAND_FREQS[band] ?? 1000; b.gainDb = 0; b.bwOct = 1; b.type = 0; b.bypass = false;
+    const d = this.defaults.bands[band]; if (!d) return;
+    b.freqHz = d.freqHz; b.gainDb = d.gainDb; b.bwOct = d.bwOct; b.type = d.type; b.bypass = false;
     this.commitPeqBand(i, band);
   }
   /** Replace all 7 PEQ bands on an output (e.g. REW import), mirroring to any linked output. */
@@ -217,8 +302,78 @@ export class DeviceStore {
   setRouting(outIndex: number, mask: number): void { this.routing[outIndex - 0x04] = mask; this.commit(`route${outIndex}`, () => this.dsp!.routing(outIndex, mask), 0); }
 
   // --- global ---
-  recallPreset(slot: number): void { if (this.dsp) { this.activePreset = slot; void this.dsp.recallPreset(slot); } }
-  storePreset(slot: number): void { if (this.dsp) void this.dsp.storePreset(slot); }
+  private say(msg: string, ok = true): void {
+    this.presetStatus = msg; this.presetStatusOk = ok;
+    const shown = msg;
+    setTimeout(() => { if (this.presetStatus === shown) this.presetStatus = ""; }, 5000);
+  }
+  private padLabel(slot: number): string {
+    return this.profile.presets.find((p) => p.slot === slot)?.label ?? String(slot);
+  }
+
+  /** Recall a slot, then re-read the device so the UI shows the recalled settings. */
+  async recallPreset(slot: number): Promise<void> {
+    const dsp = this.dsp; if (!dsp) return;
+    this.activePreset = slot;
+    try {
+      await dsp.recallPreset(slot);
+      await new Promise((r) => setTimeout(r, 300)); // let the unit load the slot
+      await this.refresh();
+      this.say(`Recalled preset ${this.padLabel(slot)}`);
+    } catch (e) { this.say(`Recall failed: ${(e as Error).message}`, false); }
+  }
+
+  /** Store the current settings to a slot. Reports the device's reply; that the
+   *  unit acknowledged doesn't prove the slot was written on unverified profiles. */
+  async storePreset(slot: number): Promise<void> {
+    const dsp = this.dsp; if (!dsp) return;
+    const frames = storeSequence(this.profile.storeVariant, slot, this.presetName || `Preset ${slot}`);
+    const label = this.padLabel(slot);
+    this.say(`Storing to preset ${label}…`);
+    try {
+      for (const f of frames) await dsp.send(f, SLOW_MS, SLOW_MS);
+      this.activePreset = slot;
+      this.unsaved = false;
+      this.say(this.profile.storeVerified
+        ? `Stored to preset ${label} ✓`
+        : `Store sent to preset ${label} — the unit replied, but store isn't verified on this model yet (System ▸ Diagnostics ▸ store test)`);
+    } catch (e) { this.say(`Store to preset ${label} failed: ${(e as Error).message}`, false); }
+  }
+
+  /** Forget the session after the device went away (no I/O: it's gone). */
+  private lost(msg: string): void {
+    this.stopMeters();
+    this.unsubDisconnect?.(); this.unsubDisconnect = null;
+    this.dsp = null; this.transport = null;
+    this.connected = false;
+    this.activePreset = -1;
+    this.unsaved = false;
+    this.error = msg;
+  }
+
+  /** Close the USB session on purpose (frees the unit for its own front panel). */
+  async disconnect(): Promise<void> {
+    const t = this.transport;
+    this.lost("Disconnected");
+    try { await t?.close(); } catch { /* already gone */ }
+  }
+
+  /** Force a device profile (persisted in this browser), or null to auto-detect. */
+  setProfileOverride(id: string | null): void {
+    this.profileOverride = id;
+    try { if (id) localStorage.setItem(PROFILE_KEY, id); else localStorage.removeItem(PROFILE_KEY); } catch { /* ignore */ }
+    this.profile = profileById(id) ?? this.detectedProfile;
+    this.activePreset = -1;
+  }
+
+  /** Run raw device I/O with level polling paused (diagnostics/probing). */
+  async exclusive<T>(fn: (dsp: Dsp) => Promise<T>): Promise<T> {
+    if (!this.dsp) throw new Error("not connected");
+    this.stopMeters();
+    try { return await fn(this.dsp); } finally { if (this.connected) this.startMeters(); }
+  }
+  /** Re-read the device state into the UI (after a probe recalls/changes things). */
+  async refresh(): Promise<void> { try { await this.hydrate(); } catch { /* best-effort */ } }
   testTone(source: number, freqIndex = 0): void { if (this.dsp) void this.dsp.testTone(source, freqIndex); }
   setPassword(pw: string): void { if (this.dsp) void this.dsp.setPassword(pw); }
 
@@ -266,7 +421,7 @@ export class DeviceStore {
           }
         }
       }
-    } finally { this.startMeters(); }
+    } finally { this.unsaved = true; this.startMeters(); }
   }
 }
 

@@ -36,6 +36,11 @@ export class NativeTransport implements DspTransport {
   private chain: Promise<unknown> = Promise.resolve();
   private _open = false;
   private openWaiter: (() => void) | null = null;
+  private disconnectCbs = new Set<() => void>();
+  onDisconnect(cb: () => void): () => void {
+    this.disconnectCbs.add(cb);
+    return () => this.disconnectCbs.delete(cb);
+  }
 
   /** True when running inside the Android shell (bridge injected). */
   static supported(): boolean { return typeof host().AndroidUsb !== "undefined"; }
@@ -50,7 +55,9 @@ export class NativeTransport implements DspTransport {
     if (!bridge) throw new Error("Android USB bridge unavailable");
     host().__dsp_onReport = (b64) => this.handleReport(fromB64(b64));
     host().__dsp_onState = (connected) => {
+      const was = this._open;
       this._open = connected;
+      if (was && !connected) for (const cb of this.disconnectCbs) cb();
       if (connected && this.openWaiter) { const w = this.openWaiter; this.openWaiter = null; w(); }
     };
     if (bridge.isConnected()) { this._open = true; return; }
@@ -85,18 +92,18 @@ export class NativeTransport implements DspTransport {
 
   // Serialize requests: each awaits the previous, so a debounced burst can't race
   // the single-pending reply slot (one in-flight transaction at a time).
-  async request(frame: Uint8Array, timeoutMs = 1200): Promise<Uint8Array> {
-    const run = this.chain.then(() => this.sendOne(frame, timeoutMs));
+  async request(frame: Uint8Array, timeoutMs = 1200, attemptMs = 400): Promise<Uint8Array> {
+    const run = this.chain.then(() => this.sendOne(frame, timeoutMs, attemptMs));
     this.chain = run.then(() => undefined, () => undefined);
     return run;
   }
 
-  private async sendOne(frame: Uint8Array, timeoutMs: number): Promise<Uint8Array> {
+  private async sendOne(frame: Uint8Array, timeoutMs: number, attemptMs: number): Promise<Uint8Array> {
     const bridge = host().AndroidUsb;
     if (!bridge || !this._open) throw new Error("device not open");
     // The device drops the reply to the first transaction after open, so retry a
     // few times with a short per-attempt timeout (matches webhid.ts behaviour).
-    const perMs = 400;
+    const perMs = Math.min(attemptMs, timeoutMs);
     const b64 = toB64(frame);
     for (let i = 0; i * perMs < timeoutMs; i++) {
       const reply = new Promise<Uint8Array | null>((resolve) => {

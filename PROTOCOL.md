@@ -126,3 +126,51 @@ sends high-level parameters (freq/gain/Q/type); the device computes the biquads 
 **Remaining gaps:** PEQ Q encoding (`q8`) is golden-confirmed at the values used but its full
 range vs the editor's display isn't swept; mute has no readback (defaults un-muted on connect);
 a handful of low opcodes seen in the startup handshake are unmapped readback variants.
+
+## Device profiles (other units on the same protocol)
+
+Some units answer on the same VID/PID with the same framing and opcodes but differ in
+front-panel/preset layout. Those differences live in `web/src/device/profiles.ts`; the codec
+is shared. The profile is auto-detected from the `0x13` version string where that's unique
+(manual override under *System ▸ Device*); unknown strings fall back to the Mini Pro.
+
+| profile | presets (pad → device slot) | store | status |
+|---|---|---|---|
+| t.racks DSP 4x4 Mini Pro (`4x4MINIPRO V010`) | 1–7 → 0–6 | `0x21 [slot]` | verified |
+| the t.amp DSP 4x4 Amp 4.250 | 1–3 → 1–3 | `0x21 [slot]` (verified by store round-trip) | same USB-HID protocol and 450-byte preset image; recall, test tone, output crossovers work ([#2](https://github.com/GlassOnTin/opendsp-4x4/issues/2)). **Reports the Mini Pro's ids** (`0x13` `4x4MINIPRO V010`, `0x52` `… 20230106A`, `0x10`→`1f`, `0x2c`→`00 27 0f 00 00 00 00`, `0x14`→`02`), HID product name `Dsp Process` (manufacturer `Musicrown`; Chrome shows `Musicrown Dsp Process`), **identical on the Mini Pro**, so there's nothing to auto-detect from — select manually. All 30 preset-name slots answer. |
+
+**Store variants** under test (`web/src/device/store.ts`): `plain` = `0x21 [slot]`; `named` =
+`0x26 [name]` then `0x21`; `finalized` = `0x12` then `0x21`; `named+finalized`. The editor's
+startup ends with `0x12`, which this app doesn't otherwise send, hence the `finalized` variants.
+
+**Probing without the Windows editor** (*System ▸ Diagnostics*, `web/src/diag/probe.ts`):
+- *Collect report* (read-only): startup queries in editor order, all 30 preset names, the nine
+  raw `0x24` pages and a meter reply, as JSON.
+- *Store test*: writes a marker Out 1 gain, stores with a variant, restores the gain, recalls
+  the slot and reads back. Marker present ⇒ the store stuck. Overwrites the chosen slot with
+  the current settings (re-stored without the marker afterwards when it works).
+
+**Current preset (`0x14`)** — on the t.amp 4.250 the one-byte `0x14` reply equals the preset
+slot loaded from the front panel (`02` with P2 selected, in two separate reports). The app
+reads it on connect and polls it once a second; when it changes, the full state is re-read.
+The Mini Pro answers `0x14` → `00` with slot 0 loaded (checked upstream), consistent with the same
+meaning; it hasn't been seen to follow a preset change there yet, so this probably holds there as
+well, but it's unverified, so the Mini Pro profile doesn't poll it yet.
+
+**Timing** — `0x20` recall and `0x21` store are acknowledged (`0x01`) only after the unit has
+loaded/written the preset, which can exceed the 400 ms re-send interval used for other
+commands; re-sending a recall mid-load produced reply timeouts on the 4.250. Both are now
+sent once with a 3 s wait.
+
+**Front-panel lock (t.amp 4.250)** — while a USB host session is open the unit ignores its
+own preset buttons. Tested on hardware: locked when connected (also with the editor's closing
+`0x12` sent), still locked after the app closes the HID device (*Disconnect*), free again after
+unplugging USB, no power cycle needed; free when plugged in with no app connected. No
+software release command is known; the app tells the user to disconnect and unplug.
+
+**Factory defaults (t.amp 4.250)** — read back from the unit's untouched factory preset, used
+by the app's ↺ resets on that profile (`factory` in `profiles.ts`): PEQ bands at freq index
+31/71/118/161/200/240/270 (40.3 Hz … 10.1 kHz), gain raw 120 (0 dB), q8 = 25, Peak; LPF raw
+300 bypassed; gate attack/release/hold 49/499/99, threshold raw 0 (−90 dB); compressor knee 0,
+attack/release 49/499. HPF frequency/slope and compressor ratio/threshold were already changed
+by the owner when first read, so they still reset to the app defaults.

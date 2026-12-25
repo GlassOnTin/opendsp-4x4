@@ -37,16 +37,29 @@ export class WebHidTransport implements DspTransport {
 
   private constructor(private readonly device: HIDDevice) {}
 
+  private disconnectCbs = new Set<() => void>();
+  private handleDisconnect = (e: HIDConnectionEvent): void => {
+    if (e.device !== this.device) return;
+    navigator.hid.removeEventListener("disconnect", this.handleDisconnect);
+    for (const cb of this.disconnectCbs) cb();
+  };
+  onDisconnect(cb: () => void): () => void {
+    this.disconnectCbs.add(cb);
+    return () => this.disconnectCbs.delete(cb);
+  }
+
   get isOpen(): boolean { return this.device.opened; }
   get productName(): string { return this.device.productName || "DSP 4x4 Mini Pro"; }
 
   async open(): Promise<void> {
     if (!this.device.opened) await this.device.open();
     this.device.addEventListener("inputreport", this.handleReport);
+    navigator.hid.addEventListener("disconnect", this.handleDisconnect);
   }
 
   async close(): Promise<void> {
     this.device.removeEventListener("inputreport", this.handleReport);
+    navigator.hid.removeEventListener("disconnect", this.handleDisconnect);
     if (this.device.opened) await this.device.close();
   }
 
@@ -67,17 +80,17 @@ export class WebHidTransport implements DspTransport {
 
   // Serialize requests: each awaits the previous, so a debounced burst can't race
   // the single-pending reply slot (the transport handles one in-flight at a time).
-  async request(frame: Uint8Array, timeoutMs = 1200): Promise<Uint8Array> {
-    const run = this.chain.then(() => this.sendOne(frame, timeoutMs));
+  async request(frame: Uint8Array, timeoutMs = 1200, attemptMs = 400): Promise<Uint8Array> {
+    const run = this.chain.then(() => this.sendOne(frame, timeoutMs, attemptMs));
     this.chain = run.then(() => undefined, () => undefined);
     return run;
   }
 
-  private async sendOne(frame: Uint8Array, timeoutMs: number): Promise<Uint8Array> {
+  private async sendOne(frame: Uint8Array, timeoutMs: number, attemptMs: number): Promise<Uint8Array> {
     if (!this.device.opened) throw new Error("device not open");
     // The device drops the reply to the first transaction after open, so retry
     // a few times with a short per-attempt timeout (matches the editor's behaviour).
-    const perMs = 400;
+    const perMs = Math.min(attemptMs, timeoutMs);
     for (let i = 0; i * perMs < timeoutMs; i++) {
       const reply = new Promise<Uint8Array | null>((resolve) => {
         this.pending = resolve;
