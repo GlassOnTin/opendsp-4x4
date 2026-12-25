@@ -31,11 +31,10 @@ import {
 } from "../../web/src/protocol/readback.ts";
 import { defaultCalibration } from "../../web/src/eq/calibration.ts";
 import { parseRewFilters } from "../../web/src/eq/rew.ts";
-import type { HidrawDeviceInfo, RequestOptions } from "./hidraw.ts";
+import type { HidrawDeviceInfo } from "./hidraw.ts";
 
 export interface TransportLike extends DspTransport {
   readonly info?: HidrawDeviceInfo | null;
-  request(frame: Uint8Array, timeoutMs?: number, opts?: RequestOptions): Promise<Uint8Array>;
 }
 
 export interface ToolRunnerDeps {
@@ -689,7 +688,7 @@ export function createToolRunner(deps: ToolRunnerDeps) {
   }
 
   async function sendOnce(t: TransportLike, frame: Uint8Array, timeoutMs = 3000): Promise<Reply> {
-    return parseReply(await t.request(frame, timeoutMs, { singleSend: true }));
+    return parseReply(await t.request(frame, timeoutMs, timeoutMs));
   }
 
   async function close(): Promise<void> {
@@ -1229,7 +1228,7 @@ export function createToolRunner(deps: ToolRunnerDeps) {
         const singleSend = rawArgs.singleSend === true;
         const { transport: t } = await ensureConnected();
         const frame = buildRequest(code, data);
-        const reply = parseReply(await t.request(frame, timeoutMs, { singleSend }));
+        const reply = parseReply(await t.request(frame, timeoutMs, singleSend ? timeoutMs : 400));
         return {
           sentCodeHex: `0x${code.toString(16).padStart(2, "0")}`,
           sentDataHex: toHex(data),

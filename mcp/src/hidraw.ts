@@ -86,11 +86,6 @@ export function findHidrawDevice(vid = VENDOR_ID, pid = PRODUCT_ID): HidrawDevic
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export interface RequestOptions {
-  /** Send once and wait up to timeoutMs (used for slow preset recall/store). */
-  singleSend?: boolean;
-}
-
 export class HidrawTransport implements DspTransport {
   private fd: number | null = null;
   private listeners = new Set<(r: Uint8Array) => void>();
@@ -150,8 +145,8 @@ export class HidrawTransport implements DspTransport {
     return () => this.listeners.delete(cb);
   }
 
-  request(frame: Uint8Array, timeoutMs = 1200, opts?: RequestOptions): Promise<Uint8Array> {
-    const run = this.chain.then(() => this.sendOne(frame, timeoutMs, opts));
+  request(frame: Uint8Array, timeoutMs = 1200, attemptMs = 400): Promise<Uint8Array> {
+    const run = this.chain.then(() => this.sendOne(frame, timeoutMs, attemptMs));
     this.chain = run.then(
       () => undefined,
       () => undefined,
@@ -183,7 +178,7 @@ export class HidrawTransport implements DspTransport {
     return false;
   }
 
-  private async sendOne(frame: Uint8Array, timeoutMs: number, opts?: RequestOptions): Promise<Uint8Array> {
+  private async sendOne(frame: Uint8Array, timeoutMs: number, attemptMs: number): Promise<Uint8Array> {
     if (this.fd === null) throw new Error("device not open");
     const reqCode = frame[5] ?? 0;
 
@@ -192,8 +187,8 @@ export class HidrawTransport implements DspTransport {
     pkt[0] = 0x00;
     pkt.set(frame.subarray(0, 64), 1);
 
-    const perMs = opts?.singleSend ? timeoutMs : Math.min(400, timeoutMs);
-    const maxAttempts = opts?.singleSend ? 1 : Math.max(1, Math.ceil(timeoutMs / perMs));
+    const perMs = Math.min(attemptMs, timeoutMs);
+    const maxAttempts = Math.max(1, Math.ceil(timeoutMs / perMs));
     const readBuf = Buffer.alloc(65);
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {

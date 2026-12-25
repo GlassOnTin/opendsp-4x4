@@ -7,7 +7,6 @@ import path from "node:path";
 import { frameWrap } from "../../web/src/protocol/frame.ts";
 import { Command, PeqType, Slope } from "../../web/src/protocol/commands.ts";
 import { createToolRunner, TOOL_DEFINITIONS, type TransportLike } from "../src/tools.ts";
-import type { RequestOptions } from "../src/hidraw.ts";
 
 function replyFrame(code: number, data: readonly number[] | Uint8Array = []): Uint8Array {
   return Uint8Array.from(frameWrap([0x01, 0x00, 1 + data.length, code, ...data]));
@@ -60,18 +59,18 @@ function makePresetImage(): Uint8Array {
 class MockTransport implements TransportLike {
   isOpen = false;
   info = { path: "/dev/hidraw-mock", vendorId: 0x0168, productId: 0x0821, manufacturer: "Musicrown", product: "Dsp Process" };
-  sent: Array<{ code: number; data: number[]; timeoutMs?: number; opts?: RequestOptions }> = [];
+  sent: Array<{ code: number; data: number[]; timeoutMs?: number; attemptMs?: number }> = [];
   image = makePresetImage();
 
   async open() { this.isOpen = true; }
   async close() { this.isOpen = false; }
   onReport() { return () => {}; }
 
-  async request(frame: Uint8Array, timeoutMs?: number, opts?: RequestOptions): Promise<Uint8Array> {
+  async request(frame: Uint8Array, timeoutMs?: number, attemptMs?: number): Promise<Uint8Array> {
     const n = frame[4] ?? 0;
     const code = frame[5] ?? 0;
     const data = Array.from(frame.slice(6, 5 + n));
-    this.sent.push({ code, data, timeoutMs, opts });
+    this.sent.push({ code, data, timeoutMs, attemptMs });
 
     switch (code) {
       case Command.GET_STATUS:
@@ -234,12 +233,12 @@ test("channel controls, partial compressor/gate merge, and confirm guards", asyn
 
   await runner.runTool("recall_preset", { slot: 2 });
   const recallSent = mock.sent.find((s) => s.code === Command.RECALL_PRESET)!;
-  assert.equal(recallSent.opts?.singleSend, true);
+  assert.equal(recallSent.attemptMs, 3000);
   assert.equal(recallSent.timeoutMs, 3000);
 
   await runner.runTool("store_preset", { slot: 2, confirm: true });
   const storeSent = mock.sent.find((s) => s.code === Command.STORE_PRESET)!;
-  assert.equal(storeSent.opts?.singleSend, true);
+  assert.equal(storeSent.attemptMs, 3000);
   assert.equal(storeSent.timeoutMs, 3000);
 });
 
