@@ -40,7 +40,7 @@ async function handleMessage(msg: RpcRequest): Promise<void> {
         result: {
           protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: "opendsp-4x4", version: "0.3.0" },
+          serverInfo: { name: "opendsp-4x4", version: "0.4.0" },
         },
       });
       return;

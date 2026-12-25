@@ -13,8 +13,8 @@ android {
         targetSdk = 35
         // Version lives in source so any build (CI, F-Droid, local) is deterministic
         // and reproducible — bump these per release, in the same commit you tag.
-        versionCode = 8
-        versionName = "0.3.1"
+        versionCode = 9
+        versionName = "0.4.0"
     }
 
     // Don't embed AGP's dependency-metadata signing block — F-Droid rejects it

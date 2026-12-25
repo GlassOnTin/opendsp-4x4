@@ -1,0 +1,1 @@
+Added support for the t.amp DSP 4x4 Amp 4.250 via manual device profiles (System > Device), plus read-only diagnostics and store testing, disconnect handling with a Disconnect button, state re-read after preset recall, single-send 3 s recall/store timing, unsaved-changes tracking, and per-setting reset-to-default buttons.
